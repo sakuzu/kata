@@ -22,9 +22,10 @@ can repeat (the same person in two places).
 | `max` | `3` | How many avatars show before "+n" |
 | `roster` | `false` | Renders the roster only |
 
-Each person has `name`, and optionally `id` (a unique key; without it
+Each person has, all optionally, `name`, `id` (a unique key; without it
 the position in the list), `color` (the surface of their avatar), `role`
-(`edit` or `view`) and `you`.
+(`edit` or `view`) and `you`. A person without `name` is one whose name
+is not shown: their color alone.
 
 ## Contract
 
@@ -35,13 +36,16 @@ avatar, without one the fill color; the contrast of a color is the
 application's. "+n" is a button that looks like an avatar and opens the
 roster in a [Dropdown](dropdown.md): the width of a popover, the panel
 surface and a strong line. The initials are the first two letters of a
-Latin name, otherwise its first character. With `roster` it has no
+Latin name, otherwise its first character. A person without a name has
+an avatar without initials and no title, and in the roster the place of
+the name says, in muted text, that it is not shown; a search by name
+leaves them out. With `roster` it has no
 container of its own: a caption with the count and, with more than eight
 people, a search, in a Block, then the people as list items with a line
 between them, a small avatar and a badge of the role; eight items show
 and more scroll. The words come from the messages `participants`,
 `showMore`, `searchByName`, `searchParticipants`, `noParticipants`,
-`you`, `roleEditor` and `roleViewer`.
+`you`, `nameHidden`, `roleEditor` and `roleViewer`.
 
 ## Example
 

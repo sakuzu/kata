@@ -24,12 +24,17 @@
   // roster renders the list of everyone instead (name, "(you)" and role), without a container of
   // its own, for a menu or a panel that holds it. With more than eight people it has a search.
   //
+  // A person without a name (one whose name is not shown) is their color alone: the avatar has no
+  // initials and no title. In the roster the place of the name says that it is not shown, in muted
+  // text, and a search by name leaves them out.
+  //
   //   <Presence users={[{ name: 'Sam', you: true }, { name: 'Kim', color: '#6f86e6', role: 'view' }]} />
   //   <Presence {users} roster />
   type User = {
     /** A unique key; without it the position in the list */
     id?: string;
-    name: string;
+    /** Without it the person's name is not shown */
+    name?: string;
     /** The surface of the avatar */
     color?: string;
     role?: 'edit' | 'view';
@@ -53,10 +58,11 @@
   let query = $state('');
   const listed = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return q ? users.filter((u) => u.name.toLowerCase().includes(q)) : users;
+    return q ? users.filter((u) => u.name?.toLowerCase().includes(q) ?? false) : users;
   });
-  // One character (a CJK name) or two (a Latin one); an emoji is not split
-  function initial(name: string): string {
+  // One character (a CJK name) or two (a Latin one); an emoji is not split. None without a name
+  function initial(name: string | undefined): string {
+    if (name === undefined) return '';
     const first = [...name][0] ?? '?';
     return /[A-Za-z]/.test(first) ? name.slice(0, 2).toUpperCase() : first;
   }
@@ -88,9 +94,13 @@
               <span class="tone" style:--kata-color-fill={u.color} data-kata-datacolor>
                 <Avatar initial={initial(u.name)} in />
               </span>
-              <Text role="body" clamp
-                >{u.name}{#if u.you}{' '}<span class="me">{getMessages().you}</span>{/if}</Text
-              >
+              {#if u.name === undefined}
+                <Text role="body" clamp muted>{getMessages().nameHidden}</Text>
+              {:else}
+                <Text role="body" clamp
+                  >{u.name}{#if u.you}{' '}<span class="me">{getMessages().you}</span>{/if}</Text
+                >
+              {/if}
               {#if u.role}
                 <Badge tone={u.role === 'edit' ? 'blue' : 'faint'}
                   >{u.role === 'edit' ? getMessages().roleEditor : getMessages().roleViewer}</Badge

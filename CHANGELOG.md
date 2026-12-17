@@ -6,6 +6,12 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+- Added: a person of Presence without a `name`, one whose name is not
+  shown. Their avatar is their color alone, without initials and without
+  a title; in the roster the place of the name says, in muted text, that
+  it is not shown (the new message `nameHidden`), and a search by name
+  leaves them out. An Avatar with empty initials is the circle alone.
+
 ## [1.10.0] - 2026-10-07
 
 Containers that hold lists can drop their padding, so that an item that

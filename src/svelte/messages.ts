@@ -44,11 +44,15 @@ export interface Messages {
   /** Presence: the name of the group and of the roster, and the button that opens it */
   participants: (p: { count: number }) => string;
   showMore: (p: { count: number }) => string;
-  /** Presence: the search of the roster, its empty state, and the words after a name */
+  /**
+   * Presence: the search of the roster, its empty state, the words after a name, and the words in
+   * the roster for a person whose name is not shown
+   */
   searchByName: string;
   searchParticipants: string;
   noParticipants: string;
   you: string;
+  nameHidden: string;
   roleEditor: string;
   roleViewer: string;
   /** The column menu of ColHead */
@@ -177,6 +181,7 @@ const english: Messages = {
   searchParticipants: 'Search the participants',
   noParticipants: 'No one matches.',
   you: '(you)',
+  nameHidden: 'Name not shown',
   roleEditor: 'Can edit',
   roleViewer: 'Can view',
   sortAscending: 'Sort ascending',

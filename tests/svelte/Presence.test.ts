@@ -73,6 +73,34 @@ describe('Presence', () => {
     expect(container.textContent).toContain('No one matches.');
   });
 
+  it('draws a person without a name as their colour alone, with no initials and no title', () => {
+    const users = [
+      { id: 'a', name: 'Kim' },
+      { id: 'b', color: '#6f86e6' },
+    ];
+    const { container } = render(Presence, { users, max: 5 });
+    const slots = [...container.querySelectorAll<HTMLElement>('.slot')];
+    expect(slots).toHaveLength(2);
+    expect(slots[1].hasAttribute('title')).toBe(false);
+    expect(slots[1].querySelector('.t')).toBeNull();
+    expect(slots[1].textContent?.trim()).toBe('');
+    expect(slots[1].style.getPropertyValue('--kata-color-fill')).toBe('#6f86e6');
+    expect(slots[0].getAttribute('title')).toBe('Kim');
+  });
+
+  it('says in the roster that the name is not shown, and leaves the person out of a search', async () => {
+    const users = Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, name: `Person ${i}` }));
+    const all = [...users, { id: 'hidden' }];
+    const { container, getByRole } = render(Presence, { users: all, roster: true });
+    const items = () => [...container.querySelectorAll('[data-role="list-item"]')];
+    expect(items()).toHaveLength(10);
+    expect(items()[9].textContent).toContain('Name not shown');
+    const search = getByRole('searchbox', { name: 'Search the participants' }) as HTMLInputElement;
+    await fireEvent.input(search, { target: { value: 'person' } });
+    expect(items()).toHaveLength(9);
+    expect(container.textContent).not.toContain('Name not shown');
+  });
+
   it('takes its words from the messages', () => {
     setMessages({ participants: ({ count }) => `${count} 人` });
     const { getByRole } = render(Presence, { users: [{ name: 'Kim' }] });
