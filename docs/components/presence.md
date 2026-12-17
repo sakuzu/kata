@@ -24,8 +24,8 @@ can repeat (the same person in two places).
 
 Each person has, all optionally, `name`, `id` (a unique key; without it
 the position in the list), `color` (the surface of their avatar), `role`
-(`edit` or `view`) and `you`. A person without `name` is one whose name
-is not shown: their color alone.
+(`edit` or `view`) and `you`. A person without `name` (or with an empty
+one) is one whose name is not shown: their color alone.
 
 ## Contract
 
@@ -37,7 +37,8 @@ application's. "+n" is a button that looks like an avatar and opens the
 roster in a [Dropdown](dropdown.md): the width of a popover, the panel
 surface and a strong line. The initials are the first two letters of a
 Latin name, otherwise its first character. A person without a name has
-an avatar without initials and no title, and in the roster the place of
+an avatar without initials and no title, read out as a person whose name
+is not shown (`nameHidden`), and in the roster the place of
 the name says, in muted text, that it is not shown; a search by name
 leaves them out. With `roster` it has no
 container of its own: a caption with the count and, with more than eight

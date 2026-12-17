@@ -24,16 +24,17 @@
   // roster renders the list of everyone instead (name, "(you)" and role), without a container of
   // its own, for a menu or a panel that holds it. With more than eight people it has a search.
   //
-  // A person without a name (one whose name is not shown) is their color alone: the avatar has no
-  // initials and no title. In the roster the place of the name says that it is not shown, in muted
-  // text, and a search by name leaves them out.
+  // A person without a name (one whose name is not shown; an empty name counts as none) is their
+  // color alone: the avatar has no initials and no title, and is read out as a person whose name is
+  // not shown. In the roster the place of the name says that it is not shown, in muted text, and a
+  // search by name leaves them out.
   //
   //   <Presence users={[{ name: 'Sam', you: true }, { name: 'Kim', color: '#6f86e6', role: 'view' }]} />
   //   <Presence {users} roster />
   type User = {
     /** A unique key; without it the position in the list */
     id?: string;
-    /** Without it the person's name is not shown */
+    /** Without it (or empty) the person's name is not shown */
     name?: string;
     /** The surface of the avatar */
     color?: string;
@@ -58,11 +59,11 @@
   let query = $state('');
   const listed = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return q ? users.filter((u) => u.name?.toLowerCase().includes(q) ?? false) : users;
+    return q ? users.filter((u) => !!u.name && u.name.toLowerCase().includes(q)) : users;
   });
   // One character (a CJK name) or two (a Latin one); an emoji is not split. None without a name
   function initial(name: string | undefined): string {
-    if (name === undefined) return '';
+    if (!name) return '';
     const first = [...name][0] ?? '?';
     return /[A-Za-z]/.test(first) ? name.slice(0, 2).toUpperCase() : first;
   }
@@ -94,8 +95,11 @@
               <span class="tone" style:--kata-color-fill={u.color} data-kata-datacolor>
                 <Avatar initial={initial(u.name)} in />
               </span>
-              {#if u.name === undefined}
-                <Text role="body" clamp muted>{getMessages().nameHidden}</Text>
+              {#if !u.name}
+                <Text role="body" clamp muted
+                  >{getMessages().nameHidden}{#if u.you}{' '}<span class="me">{getMessages().you}</span
+                    >{/if}</Text
+                >
               {:else}
                 <Text role="body" clamp
                   >{u.name}{#if u.you}{' '}<span class="me">{getMessages().you}</span>{/if}</Text
@@ -124,9 +128,22 @@
     aria-label={getMessages().participants({ count: users.length })}
   >
     {#each shown as u, i (u.id ?? i)}
-      <span class="slot" title={u.name} style:--kata-color-fill={u.color} data-kata-datacolor>
-        <Avatar initial={initial(u.name)} />
-      </span>
+      {#if u.name}
+        <span class="slot" title={u.name} style:--kata-color-fill={u.color} data-kata-datacolor>
+          <Avatar initial={initial(u.name)} />
+        </span>
+      {:else}
+        <!-- No title (nothing shows on hover); read out as a person whose name is not shown -->
+        <span
+          class="slot"
+          role="img"
+          aria-label={getMessages().nameHidden}
+          style:--kata-color-fill={u.color}
+          data-kata-datacolor
+        >
+          <Avatar initial="" />
+        </span>
+      {/if}
     {/each}
     {#if rest > 0}
       <span class="slot">
