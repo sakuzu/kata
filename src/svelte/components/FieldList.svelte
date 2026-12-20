@@ -122,6 +122,17 @@
   const picking = new SvelteMap<string, string>();
 
   const report = (key: string, value: unknown) => onchange?.(key, value);
+  // Reports a color of the picker of a field, as it is dragged or settled on. Not once the field is
+  // disabled: a code typed in the picker comes when that closes it
+  const reportColor = (f: FieldSpec, hex: string, dragged = false) => {
+    if (f.disabled) return;
+    if (!dragged) {
+      report(f.key, hex);
+      return;
+    }
+    picking.set(f.key, hex);
+    onpick?.(f.key, hex);
+  };
   const text = (f: FieldSpec) => (f.mixed || f.value == null ? '' : String(f.value));
   const num = (f: FieldSpec) =>
     !f.mixed && typeof f.value === 'number' && Number.isFinite(f.value) ? f.value : null;
@@ -200,6 +211,7 @@
           block
           align="start"
           role="box"
+          disabled={f.disabled}
           onOpenChange={(open) => {
             // Closed in the middle of a drag, or drawn again after it was taken away in one
             if (!open) picking.delete(f.key);
@@ -225,15 +237,11 @@
             <ColorPicker
               value={f.mixed ? '#000000' : text(f)}
               title={f.label}
-              onpick={onpick ? undefined : (hex) => report(f.key, hex)}
-              oninput={onpick &&
-                ((hex) => {
-                  picking.set(f.key, hex);
-                  onpick(f.key, hex);
-                })}
+              onpick={onpick ? undefined : (hex) => reportColor(f, hex)}
+              oninput={onpick && ((hex) => reportColor(f, hex, true))}
               oncommit={(hex) => {
                 picking.delete(f.key);
-                if (onpick) report(f.key, hex);
+                if (onpick) reportColor(f, hex);
               }}
               onclose={close}
             />

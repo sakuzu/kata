@@ -37,6 +37,7 @@
     align = 'end',
     up: preferUp = false,
     openInitially = false,
+    disabled = false,
     menuMaxWidth,
     menu = false,
     bare = false,
@@ -54,6 +55,8 @@
     up?: boolean;
     /** Open from the start */
     openInitially?: boolean;
+    /** The trigger is disabled: an open place closes */
+    disabled?: boolean;
     /** The widest the place gets (a CSS length); long names end with an ellipsis */
     menuMaxWidth?: string;
     /** The content is a list of MenuItem */
@@ -69,6 +72,10 @@
   } = $props();
 
   let open = $state(untrack(() => openInitially));
+
+  $effect(() => {
+    if (disabled) open = false;
+  });
 
   $effect(() => {
     onOpenChange?.(open);

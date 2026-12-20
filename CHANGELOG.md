@@ -22,9 +22,18 @@ follows semantic versioning.
 - Added: `onpick` on FieldList, called with each color of a color field
   while it is dragged. With it, `onchange` reports the color settled on
   only; without it nothing changes.
+- Added: `disabled` on Dropdown, for a trigger that is disabled: an open
+  place closes.
 - Fixed: a drag of the plane or the strip of ColorPicker ends when its
   pointer is canceled. The color went on following the pointer after it.
   A touch on them drags the color and no longer scrolls the page.
+- Fixed: only the main button without Control starts a drag on
+  ColorPicker, and a second pointer no longer moves the color. A drag
+  whose release never came ends with the next move of its pointer.
+- Fixed: the eyedropper of ColorPicker closes with the board, and tells no
+  color after it.
+- Fixed: the picker of a color field in FieldList closes when the field is
+  disabled.
 
 ## [1.10.0] - 2026-10-07
 

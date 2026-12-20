@@ -23,6 +23,7 @@ are a [Kebab](kebab.md).
 | `align` | `end` | The edge of the trigger it lines up with |
 | `up` | `false` | Opens above the trigger, below only without room |
 | `openInitially` | `false` | Open from the start |
+| `disabled` | `false` | The trigger is disabled: an open place closes |
 | `menuMaxWidth` | | The greatest width, a CSS length |
 | `block` | `false` | The trigger is as wide as its container |
 | `role` | `anchor` | `box` for a control, `icon-button` for an icon button |
@@ -49,8 +50,9 @@ does not apply there. With `menu`, it has the
 surface of a [Menu](menu.md) and `role="menu"`, the first item takes the
 focus, the arrow keys move the focus between the items and wrap at the
 ends, and Home and End go to the first and the last. A press outside,
-Escape or Tab closes it; Escape and Tab return the focus to the trigger
-of a menu. Escape goes no further, so a modal around it stays open.
+Escape or Tab closes it, and so does `disabled`, given with a trigger
+that is disabled; Escape and Tab return the focus to the trigger of a
+menu. Escape goes no further, so a modal around it stays open.
 Each time it opens or closes, the wrapper of the trigger dispatches a
 bubbling `kata-menu-toggle` event with `detail: { open }`, so the element
 around the trigger (a [TreeRow](tree-row.md)) knows a menu of its own is

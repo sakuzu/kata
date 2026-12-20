@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ColorGrid from '../../src/svelte/components/ColorGrid.svelte';
 import ColorPicker from '../../src/svelte/components/ColorPicker.svelte';
@@ -6,10 +7,10 @@ import { setMessages } from '../../src/svelte/messages.js';
 
 /** Lets jsdom take a drag: no pointer capture, and a plane of 100 by 100 px at the corner */
 function allowDrags() {
-  const { prototype } = HTMLElement;
-  prototype.setPointerCapture = () => {};
-  prototype.releasePointerCapture = () => {};
-  vi.spyOn(prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100));
+  HTMLElement.prototype.setPointerCapture = () => {};
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 100, 100),
+  );
 }
 
 describe('ColorPicker', () => {
@@ -30,11 +31,11 @@ describe('ColorPicker', () => {
     const oncommit = vi.fn();
     const { getByRole } = render(ColorPicker, { value: '#FF0000', onpick, oninput, oncommit });
     const part = getByRole('slider', { name });
-    await fireEvent.pointerMove(part, { clientX: 10, clientY: 10 });
+    await fireEvent.pointerMove(part, { clientX: 10, clientY: 10, buttons: 1 });
     expect(onpick).not.toHaveBeenCalled();
     await fireEvent.pointerDown(part, { clientX: 20, clientY: 20 });
-    await fireEvent.pointerMove(part, { clientX: 40, clientY: 20 });
-    await fireEvent.pointerMove(part, { clientX: 60, clientY: 20 });
+    await fireEvent.pointerMove(part, { clientX: 40, clientY: 20, buttons: 1 });
+    await fireEvent.pointerMove(part, { clientX: 60, clientY: 20, buttons: 1 });
     expect(onpick).toHaveBeenCalledTimes(3);
     expect(oncommit).not.toHaveBeenCalled();
     await fireEvent[end](part, { clientX: 60, clientY: 20 });
@@ -43,7 +44,7 @@ describe('ColorPicker', () => {
     expect(oninput.mock.calls).toEqual(onpick.mock.calls.map(([hex]) => [hex]));
     // The pointer holds nothing any more
     await fireEvent.pointerUp(part);
-    await fireEvent.pointerMove(part, { clientX: 80, clientY: 20 });
+    await fireEvent.pointerMove(part, { clientX: 80, clientY: 20, buttons: 1 });
     expect(oncommit).toHaveBeenCalledOnce();
     expect(onpick).toHaveBeenCalledTimes(3);
   });
@@ -59,7 +60,7 @@ describe('ColorPicker', () => {
     await fireEvent.change(getByRole('textbox', { name: 'Color code' }), {
       target: { value: '#00FF00' },
     });
-    await fireEvent.pointerMove(hue, { clientX: 0 });
+    await fireEvent.pointerMove(hue, { clientX: 0, buttons: 1 });
     expect(oncommit).not.toHaveBeenCalled();
     await fireEvent.pointerUp(hue);
     expect(oninput.mock.calls).toEqual([['#FFFFFF'], ['#00FF00'], ['#FF0000']]);
@@ -75,21 +76,6 @@ describe('ColorPicker', () => {
     await fireEvent.click(getByRole('radio', { name: 'Blue' }));
     await fireEvent.pointerUp(plane);
     expect(oncommit.mock.calls).toEqual([['#2D7FF9', '#2D7FF9']]);
-  });
-
-  it('settles on a color once both of two pointers have let go', async () => {
-    allowDrags();
-    const oncommit = vi.fn();
-    const { getByRole } = render(ColorPicker, { value: '#FF0000', oncommit });
-    const plane = getByRole('slider', { name: 'Saturation and value' });
-    const hue = getByRole('slider', { name: 'Hue' });
-    await fireEvent.pointerDown(plane, { clientX: 20, clientY: 20 });
-    await fireEvent.pointerDown(hue, { clientX: 40 });
-    await fireEvent.pointerUp(hue);
-    await fireEvent.pointerMove(plane, { clientX: 30, clientY: 20 });
-    expect(oncommit).not.toHaveBeenCalled();
-    await fireEvent.pointerUp(plane);
-    expect(oncommit).toHaveBeenCalledOnce();
   });
 
   it('tells the color settled on at each preset, field and arrow key', async () => {
@@ -129,6 +115,172 @@ describe('ColorPicker', () => {
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
     expect(oncommit.mock.calls).toEqual([['#0A0B0C', '#0A0B0C']]);
     vi.unstubAllGlobals();
+  });
+
+  it('closes the eyedropper with the board, and tells no color after it', async () => {
+    let take: (color: { sRGBHex: string }) => void = () => {};
+    const open = vi.fn(
+      (_options: { signal: AbortSignal }) =>
+        new Promise<{ sRGBHex: string }>((resolve) => {
+          take = resolve;
+        }),
+    );
+    vi.stubGlobal(
+      'EyeDropper',
+      class {
+        open = open;
+      },
+    );
+    const onpick = vi.fn();
+    const { getByRole, unmount } = render(ColorPicker, { onpick });
+    await fireEvent.click(getByRole('button', { name: 'Eyedropper' }));
+    const { signal } = open.mock.calls[0][0];
+    expect(signal.aborted).toBe(false);
+    unmount();
+    expect(signal.aborted).toBe(true);
+    take({ sRGBHex: '#0a0b0c' });
+    await tick();
+    expect(onpick).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(['Saturation and value', 'Hue'])(
+    'drags with the main button alone, without Control (%s)',
+    async (name) => {
+      allowDrags();
+      const onpick = vi.fn();
+      const { getByRole } = render(ColorPicker, { value: '#FF0000', onpick });
+      const part = getByRole('slider', { name });
+      await fireEvent.pointerDown(part, { clientX: 20, clientY: 20, button: 2 });
+      await fireEvent.pointerDown(part, { clientX: 20, clientY: 20, ctrlKey: true });
+      await fireEvent.pointerMove(part, { clientX: 40, clientY: 20, buttons: 1 });
+      expect(onpick).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['Saturation and value', 'Saturation and value'],
+    ['Saturation and value', 'Hue'],
+    ['Hue', 'Hue'],
+    ['Hue', 'Saturation and value'],
+  ])('follows the first of two pointers (%s, then %s)', async (a, b) => {
+    allowDrags();
+    const onpick = vi.fn();
+    const oncommit = vi.fn();
+    const { getByRole } = render(ColorPicker, { value: '#FF0000', onpick, oncommit });
+    const first = getByRole('slider', { name: a });
+    const second = getByRole('slider', { name: b });
+    await fireEvent.pointerDown(first, { clientX: 20, clientY: 20, pointerId: 1 });
+    await fireEvent.pointerDown(second, { clientX: 80, clientY: 80, pointerId: 2 });
+    await fireEvent.pointerMove(second, { clientX: 70, clientY: 80, pointerId: 2, buttons: 1 });
+    await fireEvent.pointerUp(second, { pointerId: 2 });
+    expect(onpick).toHaveBeenCalledOnce();
+    expect(oncommit).not.toHaveBeenCalled();
+    await fireEvent.pointerMove(first, { clientX: 40, clientY: 20, pointerId: 1, buttons: 1 });
+    await fireEvent.pointerUp(first, { pointerId: 1 });
+    expect(onpick).toHaveBeenCalledTimes(2);
+    expect(oncommit.mock.calls).toEqual([onpick.mock.calls[1]]);
+  });
+
+  describe.each(['Saturation and value', 'Hue'])(
+    'a drag whose release never comes (%s)',
+    (name) => {
+      async function press() {
+        allowDrags();
+        const onpick = vi.fn();
+        const oncommit = vi.fn();
+        const { getByRole } = render(ColorPicker, { value: '#FF0000', onpick, oncommit });
+        const part = getByRole('slider', { name });
+        await fireEvent.pointerDown(part, { clientX: 20, clientY: 20, pointerId: 5 });
+        return { getByRole, part, onpick, oncommit };
+      }
+
+      it('ends with the next press of its pointer', async () => {
+        const { getByRole, onpick, oncommit } = await press();
+        const other = name === 'Hue' ? 'Saturation and value' : 'Hue';
+        await fireEvent.pointerDown(getByRole('slider', { name: other }), {
+          clientX: 40,
+          clientY: 40,
+          pointerId: 5,
+        });
+        expect(onpick).toHaveBeenCalledTimes(2);
+        expect(oncommit.mock.calls).toEqual([onpick.mock.calls[0]]);
+        await fireEvent.pointerUp(document, { pointerId: 5 });
+        expect(oncommit.mock.calls).toEqual(onpick.mock.calls);
+      });
+
+      it.each([
+        // A part moved in the page is told on the document
+        ['loses the capture', () => new PointerEvent('lostpointercapture', { pointerId: 5 })],
+        ['is let go elsewhere', () => new PointerEvent('pointerup', { pointerId: 5 })],
+        ['moves with the button up', () => new PointerEvent('pointermove', { pointerId: 5 })],
+        [
+          'moves with another button down',
+          () => new PointerEvent('pointermove', { pointerId: 5, buttons: 2 }),
+        ],
+      ])('ends once its pointer %s', async (_, event) => {
+        const { getByRole, part, onpick, oncommit } = await press();
+        await fireEvent(document, event());
+        expect(onpick).toHaveBeenCalledOnce();
+        expect(oncommit.mock.calls).toEqual(onpick.mock.calls);
+        // The same pointer passes over the part, and is let go there
+        await fireEvent.pointerMove(part, { clientX: 60, clientY: 60, pointerId: 5 });
+        await fireEvent.pointerUp(part, { pointerId: 5 });
+        expect(onpick).toHaveBeenCalledOnce();
+        expect(oncommit).toHaveBeenCalledOnce();
+        await fireEvent.click(getByRole('radio', { name: 'Blue' }));
+        expect(oncommit).toHaveBeenLastCalledWith('#2D7FF9', 'Blue');
+        await fireEvent.pointerDown(part, { clientX: 20, clientY: 20, pointerId: 6 });
+        await fireEvent.pointerUp(part, { pointerId: 6 });
+        expect(onpick).toHaveBeenCalledTimes(3);
+        expect(oncommit).toHaveBeenCalledTimes(3);
+      });
+    },
+  );
+
+  it('holds the pointer, and hears it where the page stops its events', async () => {
+    allowDrags();
+    const capture = vi.spyOn(HTMLElement.prototype, 'setPointerCapture');
+    const onpick = vi.fn();
+    const oncommit = vi.fn();
+    const { container, getByRole } = render(ColorPicker, { value: '#FF0000', onpick, oncommit });
+    for (const type of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'])
+      container.addEventListener(type, (e) => e.stopPropagation());
+    const plane = getByRole('slider', { name: 'Saturation and value' });
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      onpick.mockClear();
+      oncommit.mockClear();
+      await fireEvent.pointerDown(plane, { clientX: 20, clientY: 20, pointerId: 3 });
+      expect(capture).toHaveBeenLastCalledWith(3);
+      expect(capture.mock.contexts.at(-1)).toBe(plane);
+      await fireEvent.pointerMove(plane, { clientX: 40, clientY: 20, pointerId: 3, buttons: 1 });
+      expect(onpick).toHaveBeenCalledTimes(2);
+      await fireEvent(plane, new PointerEvent(end, { pointerId: 3, bubbles: true }));
+      expect(oncommit.mock.calls).toEqual([onpick.mock.calls[1]]);
+    }
+  });
+
+  it('keeps the drags of two boards apart, and tells nothing once taken away', async () => {
+    allowDrags();
+    const board = () => {
+      const told = { onpick: vi.fn(), oncommit: vi.fn() };
+      const { container, unmount } = render(ColorPicker, { value: '#FF0000', ...told });
+      const plane = container.querySelector('[role="slider"]') as HTMLElement;
+      return { ...told, plane, unmount };
+    };
+    const a = board();
+    const b = board();
+    await fireEvent.pointerDown(a.plane, { clientX: 20, clientY: 20, pointerId: 1 });
+    await fireEvent.pointerDown(b.plane, { clientX: 20, clientY: 20, pointerId: 2 });
+    a.unmount();
+    for (const pointerId of [1, 2]) {
+      await fireEvent.pointerMove(document, { clientX: 40, clientY: 20, pointerId, buttons: 1 });
+      await fireEvent.pointerUp(document, { pointerId });
+    }
+    expect(a.onpick).toHaveBeenCalledOnce();
+    expect(a.oncommit).not.toHaveBeenCalled();
+    expect(b.onpick).toHaveBeenCalledTimes(2);
+    expect(b.oncommit).toHaveBeenCalledOnce();
   });
 
   it('names its parts from the messages', () => {

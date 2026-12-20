@@ -282,17 +282,17 @@ describe('FieldList', () => {
 
     /** Opens the picker of Fill and presses its plane, which jsdom gives no size nor capture */
     async function press(props: Record<string, unknown>) {
-      const { prototype } = HTMLElement;
-      prototype.setPointerCapture = () => {};
-      prototype.releasePointerCapture = () => {};
-      vi.spyOn(prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100));
+      HTMLElement.prototype.setPointerCapture = () => {};
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 100, 100),
+      );
       const view = render(FieldList, { fields, field, ...props });
       const button = view.getByRole('button', { name: 'Fill' });
       await fireEvent.click(button);
       await tick();
       const plane = view.getByRole('slider', { name: 'Saturation and value' });
       await fireEvent.pointerDown(plane, { clientX: 50, clientY: 50 });
-      await fireEvent.pointerMove(plane, { clientX: 60, clientY: 50 });
+      await fireEvent.pointerMove(plane, { clientX: 60, clientY: 50, buttons: 1 });
       return { ...view, button, plane };
     }
 
@@ -310,6 +310,59 @@ describe('FieldList', () => {
       expect(onpick).toHaveBeenCalledTimes(2);
       // The value of the field again, which the application gives
       expect(button.textContent).toContain('#E5484D');
+    });
+
+    it('is forgotten when the field is disabled, which closes the picker', async () => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const { container, plane, rerender, getByRole, queryByRole } = await press({
+        onchange,
+        onpick,
+      });
+      const toggled: boolean[] = [];
+      container.addEventListener('kata-menu-toggle', (e) =>
+        toggled.push((e as CustomEvent<{ open: boolean }>).detail.open),
+      );
+      const disabled = fields.map((f) => (f.key === 'fill' ? { ...f, disabled: true } : f));
+      await rerender({ fields: disabled });
+      expect(toggled).toEqual([false]);
+      expect(queryByRole('slider', { name: 'Saturation and value' })).toBeNull();
+      await fireEvent.pointerUp(plane);
+      expect(onchange).not.toHaveBeenCalled();
+      const button = getByRole('button', { name: 'Fill' }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(button.textContent).toContain('#E5484D');
+      // It stays closed once the field is given back
+      await rerender({ fields });
+      expect(queryByRole('slider', { name: 'Saturation and value' })).toBeNull();
+    });
+
+    it.each([
+      ['while the plane is held', true],
+      ['once the plane is let go', false],
+    ])('leaves out a code typed that comes as the field is disabled, %s', async (_, held) => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const { plane, rerender, getByRole } = await press({ onchange, onpick });
+      if (!held) await fireEvent.pointerUp(plane);
+      onchange.mockClear();
+      onpick.mockClear();
+      const code = getByRole('textbox', { name: 'Color code' }) as HTMLInputElement;
+      code.value = '#123456';
+      // As a browser tells the change of a field that is taken away with the focus
+      const { remove } = Element.prototype;
+      vi.spyOn(Element.prototype, 'remove').mockImplementation(function (this: Element) {
+        if (this.contains(code)) code.dispatchEvent(new Event('change', { bubbles: true }));
+        remove.call(this);
+      });
+      const typed = vi.fn();
+      document.addEventListener('change', typed, { once: true });
+      await rerender({
+        fields: fields.map((f) => (f.key === 'fill' ? { ...f, disabled: true } : f)),
+      });
+      expect(typed).toHaveBeenCalledOnce();
+      expect(onchange).not.toHaveBeenCalled();
+      expect(onpick).not.toHaveBeenCalled();
     });
 
     it('goes to onchange at each color without onpick', async () => {
@@ -354,7 +407,7 @@ describe('FieldList', () => {
       const view = await press({ fields: [...fields, line], onchange, onpick });
       rerender = view.rerender;
       for (const clientX of [65, 70, 75, 80]) {
-        await fireEvent.pointerMove(view.plane, { clientX, clientY: 50 });
+        await fireEvent.pointerMove(view.plane, { clientX, clientY: 50, buttons: 1 });
         await tick();
       }
       await Promise.all(renders);

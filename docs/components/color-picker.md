@@ -36,8 +36,10 @@ inside. It stacks, gap-sm apart, the title (h2) and a close button, a
 of hues with an eyedropper, and the fields with a [Select](select.md) of
 the format. The plane and the strip follow the pointer and the arrow
 keys; their knobs are the square of an icon with two edges, so they show
-on any color. The eyedropper works where the browser has the EyeDropper
-API. An invalid hex code is turned back to the current color.
+on any color. A press of the main button without Control starts a drag,
+and a second pointer during it is left out. The eyedropper works
+where the browser has the EyeDropper API, and closes with the board. An
+invalid hex code is turned back to the current color.
 
 The name of a color that is no preset is its hex. `onpick` comes at each
 change of the color. Two others tell the colors of a drag from the one

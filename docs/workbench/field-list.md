@@ -85,16 +85,19 @@ preview. A color is reported at each color of a drag in its picker; with
 move, and `onchange` reports the color settled on once (the drag let go
 or canceled, a preset, a field, an arrow key or the eyedropper). When
 the picker closes in the middle of a drag, nothing is reported and the
-button shows the value again. With `oncolor`, the button of a color
-field shows its swatch and its value as before but opens no picker: it
-calls `oncolor` with the key, and the application opens its own picker
-where it wants and applies the color itself. `end` is one
-[Row](../components/row.md) after the fields, gap-sm below the last one,
-for an action on the whole list, such as a reset as a
-[LinkAction](../components/link-action.md). A field with `mixed` shows
-no value (an empty input, no chosen option, a button without a swatch,
-the thumb at the start) and the `mixed` message as its hint. Without a
-`field` snippet, a `custom` field shows its value as text.
+button shows the value again; it closes when its field is disabled or
+taken away. Keep the order of the fields during a drag: a field that
+moves in the list loses the pointer and its picker, and no color is
+settled on. With `oncolor`, the button of a color field shows its swatch
+and its value as before but opens no picker: it calls `oncolor` with the
+key, and the application opens its own picker where it wants and applies
+the color itself. `end` is one [Row](../components/row.md) after the
+fields, gap-sm below the last one, for an action on the whole list, such
+as a reset as a [LinkAction](../components/link-action.md). A field with
+`mixed` shows no value (an empty input, no chosen option, a button
+without a swatch, the thumb at the start) and the `mixed` message as its
+hint. Without a `field` snippet, a `custom` field shows its value as
+text.
 
 ## Example
 

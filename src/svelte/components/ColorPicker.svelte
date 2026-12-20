@@ -1,6 +1,6 @@
 <script lang="ts">
   import '../styles/components.css';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { getMessages } from '../messages.js';
   import Button from './Button.svelte';
   import ColorGrid from './ColorGrid.svelte';
@@ -198,8 +198,9 @@
 
   let svEl = $state<HTMLDivElement>();
   let hueEl = $state<HTMLDivElement>();
-  let svDragging = $state(false);
-  let hueDragging = $state(false);
+  // The drag of the plane or the strip under way, one at a time: its pointer, and what its position
+  // picks
+  let drag: { pointer: number; pickAt: (e: PointerEvent) => void } | null = null;
 
   function clampInt(raw: string | number, lo: number, hi: number): number {
     const n = Math.round(Number(raw));
@@ -212,16 +213,12 @@
     value = hex;
     notify(hex);
   }
-  // Tells the color picked: one that comes while a pointer holds the plane or the strip is not
-  // settled on yet, also one typed in a field, whose change comes when the press takes its focus
+  // Tells the color picked: one that comes during a drag is not settled on yet, also one typed in a
+  // field, whose change comes when the press takes its focus
   function notify(name: string) {
     onpick?.(hex, name);
-    if (svDragging || hueDragging) oninput?.(hex);
+    if (drag) oninput?.(hex);
     else oncommit?.(hex, name);
-  }
-  // A drag ended: its last color is settled on, unless another pointer still holds the other part
-  function settle() {
-    if (!svDragging && !hueDragging) oncommit?.(hex, hex);
   }
   // hex → HSV. Makes SV/Hue follow when a preset or a field changes the color.
   function syncHsvFromHex() {
@@ -264,29 +261,39 @@
     applyHex(rgbToHex(...hslToRgb(H, S, L)));
   }
 
+  // ── Drag of the plane or the strip ─────────────────────────
+  // The main button starts one, without Control (which opens the context menu on a Mac, whose
+  // release never comes), unless another pointer drags already
+  function startDrag(e: PointerEvent, pickAt: (e: PointerEvent) => void) {
+    // Pressed again: the release of its last press never came
+    endDrag(e);
+    if (drag || e.button !== 0 || e.ctrlKey) return;
+    drag = { pointer: e.pointerId, pickAt };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pickAt(e);
+  }
+  function followDrag(e: PointerEvent) {
+    if (e.pointerId !== drag?.pointer) return;
+    // Moved with the button up: its release never came
+    if ((e.buttons & 1) === 0) endDrag(e);
+    else drag.pickAt(e);
+  }
+  // Let go, canceled, or the capture lost: the last color is settled on. Heard on the document, as
+  // a part moved in the page loses the pointer there
+  function endDrag(e: PointerEvent) {
+    if (e.pointerId !== drag?.pointer) return;
+    drag = null;
+    oncommit?.(hex, hex);
+  }
+
   // ── SV (saturation = x, value = y) ─────────────────────────
-  function svAt(clientX: number, clientY: number) {
+  function svAt(e: PointerEvent) {
     const el = svEl;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    s = clamp01((clientX - r.left) / r.width);
-    v = 1 - clamp01((clientY - r.top) / r.height);
+    s = clamp01((e.clientX - r.left) / r.width);
+    v = 1 - clamp01((e.clientY - r.top) / r.height);
     emitHsv();
-  }
-  function svDown(e: PointerEvent) {
-    svDragging = true;
-    svEl?.setPointerCapture(e.pointerId);
-    svAt(e.clientX, e.clientY);
-  }
-  function svMove(e: PointerEvent) {
-    if (svDragging) svAt(e.clientX, e.clientY);
-  }
-  // Let go, or the pointer was canceled
-  function svUp(e: PointerEvent) {
-    if (!svDragging) return;
-    svDragging = false;
-    if (e.type === 'pointerup') svEl?.releasePointerCapture(e.pointerId);
-    settle();
   }
   function svKey(e: KeyboardEvent) {
     const step = 0.02;
@@ -300,26 +307,12 @@
   }
 
   // ── Hue (0..360) ────────────────────────────────────────────
-  function hueAt(clientX: number) {
+  function hueAt(e: PointerEvent) {
     const el = hueEl;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    h = clamp01((clientX - r.left) / r.width) * 360;
+    h = clamp01((e.clientX - r.left) / r.width) * 360;
     emitHsv();
-  }
-  function hueDown(e: PointerEvent) {
-    hueDragging = true;
-    hueEl?.setPointerCapture(e.pointerId);
-    hueAt(e.clientX);
-  }
-  function hueMove(e: PointerEvent) {
-    if (hueDragging) hueAt(e.clientX);
-  }
-  function hueUp(e: PointerEvent) {
-    if (!hueDragging) return;
-    hueDragging = false;
-    if (e.type === 'pointerup') hueEl?.releasePointerCapture(e.pointerId);
-    settle();
   }
   function hueKey(e: KeyboardEvent) {
     const step = 2;
@@ -330,20 +323,32 @@
     emitHsv();
   }
 
-  // Eyedropper (Chrome's EyeDropper API; does nothing where unsupported).
+  // Eyedropper (Chrome's EyeDropper API; does nothing where unsupported). It closes with the board,
+  // which would tell a color no one sees any more.
+  const dropping = new AbortController();
+  onDestroy(() => dropping.abort());
   async function useEyedropper() {
     const w = window as unknown as {
-      EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> };
+      EyeDropper?: new () => {
+        open: (options: { signal: AbortSignal }) => Promise<{ sRGBHex: string }>;
+      };
     };
     if (!w.EyeDropper) return;
     try {
-      const res = await new w.EyeDropper().open();
-      applyHex(res.sRGBHex.toUpperCase());
+      const res = await new w.EyeDropper().open({ signal: dropping.signal });
+      if (!dropping.signal.aborted) applyHex(res.sRGBHex.toUpperCase());
     } catch {
       // Ignore a canceled pick.
     }
   }
 </script>
+
+<svelte:document
+  onpointermovecapture={followDrag}
+  onpointerupcapture={endDrag}
+  onpointercancelcapture={endDrag}
+  onlostpointercapturecapture={endDrag}
+/>
 
 {#snippet board()}
   <Stack gap="sm">
@@ -379,10 +384,7 @@
         v: Math.round(v * 100),
       })}
       tabindex="0"
-      onpointerdown={svDown}
-      onpointermove={svMove}
-      onpointerup={svUp}
-      onpointercancel={svUp}
+      onpointerdown={(e) => startDrag(e, svAt)}
       onkeydown={svKey}
     >
       <span class="knob" style:left="{s * 100}%" style:top="{(1 - v) * 100}%"></span>
@@ -398,10 +400,7 @@
         aria-valuemax={360}
         aria-valuenow={Math.round(h)}
         tabindex="0"
-        onpointerdown={hueDown}
-        onpointermove={hueMove}
-        onpointerup={hueUp}
-        onpointercancel={hueUp}
+        onpointerdown={(e) => startDrag(e, hueAt)}
         onkeydown={hueKey}
       >
         <span class="knob" style:left="{(h / 360) * 100}%" style:top="50%"></span>
