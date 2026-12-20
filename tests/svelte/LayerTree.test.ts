@@ -391,6 +391,25 @@ describe('LayerTree', () => {
     expect(document.activeElement).toBe(row(container, 'b'));
   });
 
+  it('tells onpress of a pressed row with selectable false, and only of it', async () => {
+    const onselect = vi.fn();
+    const onpress = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: [leaf('a'), { ...leaf('b'), selectable: false }],
+      label: 'Layers',
+      onselect,
+      onpress,
+    });
+    await fireEvent.click(row(container, 'b'));
+    expect(onpress).toHaveBeenCalledExactlyOnceWith('b');
+    expect(onselect).not.toHaveBeenCalled();
+    await fireEvent.keyDown(row(container, 'b'), { key: 'Enter' });
+    expect(onpress).toHaveBeenCalledTimes(2);
+    await fireEvent.click(row(container, 'a'));
+    expect(onpress).toHaveBeenCalledTimes(2);
+    expect(onselect).toHaveBeenCalledOnce();
+  });
+
   it('disables the eye of a row with eyeDisabled and shows the reason in its tooltip', async () => {
     const { container } = render(LayerTree, {
       nodes: [{ ...leaf('a'), eyeDisabled: 'The layer is hidden' }],

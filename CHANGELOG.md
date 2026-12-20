@@ -11,6 +11,9 @@ follows semantic versioning.
   a title; in the roster the place of the name says, in muted text, that
   it is not shown (the new message `nameHidden`), and a search by name
   leaves them out. An Avatar with empty initials is the circle alone.
+- Added: `onpress` on LayerTree, called with the id of a pressed row
+  that is not selectable (`selectable: false`), for a row that does
+  something of its own, such as showing the rest of a long group.
 
 ## [1.10.0] - 2026-10-07
 

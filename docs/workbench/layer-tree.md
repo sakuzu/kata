@@ -48,7 +48,7 @@ way. For a list with depth that is not a stack of layers, use a
 | `eye` | `false` shows no eye on this row |
 | `lock` | `false` shows no lock on this row |
 | `draggable` | `false`: the row is not dragged and shows no grip |
-| `selectable` | `false`: a press does not select the row |
+| `selectable` | `false`: a press does not select the row but calls `onpress` |
 | `eyeDisabled` | The eye cannot be pressed; the text says why, in its tooltip |
 | `current` | The row is the current one: `aria-current` and a strong name |
 | `data` | The application's own fields, passed through |
@@ -62,6 +62,7 @@ way. For a list with depth that is not a stack of layers, use a
 | `head` | `true` | Shows the head: the title and the add menu |
 | `selected` | `[]` | The ids of the selected nodes (bindable) |
 | `onselect` | | Called with `(ids, { range, toggle, pressed })` |
+| `onpress` | | Called with the id of a pressed row that is not selectable |
 | `expanded` | `[]` | The ids of the open groups (bindable) |
 | `onexpand` | | Called with `(id, open)` |
 | `onvisible` | | Shows the eye; called with `(id, visible)` |
@@ -103,7 +104,9 @@ node cannot be shown or hidden. `draggable: false` keeps the row in its
 place: it shows no grip, even with `gripOnly`, and is never picked up,
 while the rows around it still move. `selectable: false` makes a press
 select nothing, takes the row out of a range made with Shift, and leaves
-out its `aria-selected`; the arrows still move the focus to it.
+out its `aria-selected`; the arrows still move the focus to it, and a
+press (or Enter and Space) calls `onpress` with its id, for a row that
+does something of its own, such as showing the rest of a long group.
 `current` marks the row where new things go: it has
 `aria-current="true"` and its name is in the label role, at the same
 size and with more weight.

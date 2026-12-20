@@ -20,7 +20,10 @@
     lock?: boolean;
     /** false: the row is not picked up by dragging and shows no grip, even with gripOnly */
     draggable?: boolean;
-    /** false: a press does not select the row and it has no aria-selected; the arrows still move */
+    /**
+     * false: a press does not select the row (it calls onpress) and it has no aria-selected; the
+     * arrows still move
+     */
     selectable?: boolean;
     /** The eye of this row cannot be pressed, and this text shows in its tooltip */
     eyeDisabled?: string;
@@ -93,6 +96,7 @@
     head = true,
     selected = $bindable([]),
     onselect,
+    onpress,
     expanded = $bindable([]),
     onexpand,
     onvisible,
@@ -120,6 +124,8 @@
     selected?: string[];
     /** Called with the new selection and the keys held */
     onselect?: (ids: string[], modifiers: TreeSelectModifiers) => void;
+    /** Called with the id of a row that is not selectable (selectable: false) when it is pressed */
+    onpress?: (id: string) => void;
     /** The ids of the open groups */
     expanded?: string[];
     /** Called when a group opens or closes */
@@ -200,8 +206,11 @@
   let anchor: string | null = null;
 
   function pick(node: TreeNode, e?: MouseEvent) {
-    // A row that is not selectable is not selected by a press
-    if (node.selectable === false) return;
+    // A row that is not selectable is not selected by a press: the application is told of it
+    if (node.selectable === false) {
+      onpress?.(node.id);
+      return;
+    }
     const modifiers = {
       range: !!e?.shiftKey,
       toggle: !!(e?.metaKey || e?.ctrlKey),
