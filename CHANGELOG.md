@@ -6,6 +6,12 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-20
+
+A color field can tell the colors of a drag apart from the color settled
+on, and Presence shows a person whose name is not known. Nothing changes
+for existing callers but the fixes.
+
 - Added: a person of Presence without a `name`, one whose name is not
   shown. Their avatar is their color alone, without initials and without
   a title; in the roster the place of the name says, in muted text, that
