@@ -35,6 +35,7 @@ applies to all of them.
 | `fields` | required | The fields, `FieldSpec[]` (below) |
 | `onchange` | | Called with the key and the value of a committed change |
 | `oninput` | | Called with the key and the value of a dragged slider |
+| `onpick` | | Called with the key and the color while a color is dragged |
 | `oncolor` | | Called with the key of a color field pressed; no picker opens |
 | `field` | | Draws a `custom` field (a snippet that receives the spec) |
 | `end` | | One row after the fields, for an action on all of them (a snippet) |
@@ -67,28 +68,33 @@ apart, with the control of its kind.
 | `text` | [TextInput](../components/text-input.md) | The text, on change |
 | `number` | [NumberInput](../components/number-input.md); with `digits`, as wide as its value at the start of the value column | A number, or null when emptied |
 | `select` | [NativeSelect](../components/native-select.md) | The option's value |
-| `color` | A button with a [Swatch](../components/swatch.md), as wide as the value column, that opens a [ColorPicker](../components/color-picker.md) | `#RRGGBB`, at each pick |
+| `color` | A button with a [Swatch](../components/swatch.md), as wide as the value column, that opens a [ColorPicker](../components/color-picker.md) | `#RRGGBB`, at each pick; with `onpick`, when settled on |
 | `toggle` | [Toggle](../components/toggle.md), at the end of the row | `true` or `false` |
 | `slider` | [Slider](../components/slider.md), with the value and the unit | A number, when let go |
 | `segmented` | [Segmented](../components/segmented.md) | The option's value |
 | `custom` | The `field` snippet | What the snippet reports |
 
 The list does not convert the values: a unit is text after the value,
-and the application keeps the meaning of each number. A text or a
-number is reported when it is committed (Enter or leaving the input),
-not at each key; a number that cannot be read is not reported. A slider
-shows its value while it is dragged and reports it with `onchange` once,
-when let go; `oninput` receives each value while it is dragged, for a
-preview. With `oncolor`, the button of a color field shows its swatch
-and its value as before but opens no picker: it calls `oncolor` with the
-key, and the application opens its own picker where it wants and
-applies the color itself. `end` is one [Row](../components/row.md)
-after the fields, gap-sm below the last one, for an action on the whole
-list, such as a reset as a [LinkAction](../components/link-action.md).
-A field with `mixed` shows no value (an empty input, no chosen option,
-a button without a swatch, the thumb at the start) and the `mixed`
-message as its hint. Without a `field` snippet, a `custom` field shows
-its value as text.
+and the application keeps the meaning of each number. A text or a number
+is reported when it is committed (Enter or leaving the input), not at
+each key; a number that cannot be read is not reported. A slider shows
+its value while it is dragged and reports it with `onchange` once, when
+let go; `oninput` receives each value while it is dragged, for a
+preview. A color is reported at each color of a drag in its picker; with
+`onpick`, those colors go to `onpick`, the button shows them as they
+move, and `onchange` reports the color settled on once (the drag let go
+or canceled, a preset, a field, an arrow key or the eyedropper). When
+the picker closes in the middle of a drag, nothing is reported and the
+button shows the value again. With `oncolor`, the button of a color
+field shows its swatch and its value as before but opens no picker: it
+calls `oncolor` with the key, and the application opens its own picker
+where it wants and applies the color itself. `end` is one
+[Row](../components/row.md) after the fields, gap-sm below the last one,
+for an action on the whole list, such as a reset as a
+[LinkAction](../components/link-action.md). A field with `mixed` shows
+no value (an empty input, no chosen option, a button without a swatch,
+the thumb at the start) and the `mixed` message as its hint. Without a
+`field` snippet, a `custom` field shows its value as text.
 
 ## Example
 

@@ -22,6 +22,10 @@
   // of the design; only their size is layout, and the edges of the knobs take color roles. The
   // eyedropper works where the browser has the EyeDropper API.
   //
+  // onpick follows the color at each change. While the pointer holds the plane or the strip, each of
+  // these colors goes to oninput as well, and letting go (or a canceled pointer) tells the last one
+  // to oncommit. A color picked another way, with no pointer held, goes to oncommit at once.
+  //
   //   <ColorPicker bind:value onpick={apply} onclose={() => (open = false)} />
   let {
     value = $bindable('#E5484D'),
@@ -30,6 +34,8 @@
     bare = false,
     title = getMessages().color,
     onpick,
+    oninput,
+    oncommit,
     onclose,
   }: {
     /** The chosen color (#RRGGBB) */
@@ -42,8 +48,16 @@
     bare?: boolean;
     /** The title (Color by default) */
     title?: string;
-    /** Called with the color picked and its name (the hex when it has none) */
+    /** Called with the color picked and its name (the hex when it has none), at each change */
     onpick?: (hex: string, name: string) => void;
+    /** Called with each color while the plane or the strip is dragged, not settled on yet */
+    oninput?: (hex: string) => void;
+    /**
+     * Called once with the color settled on and its name: when the plane or the strip is let go or
+     * its pointer is canceled, and at each preset, field, arrow key and use of the eyedropper (one
+     * of these in the middle of a drag goes to oninput, and is settled on at the release)
+     */
+    oncommit?: (hex: string, name: string) => void;
     /** Called by the close button */
     onclose?: () => void;
   } = $props();
@@ -192,11 +206,22 @@
     if (Number.isNaN(n)) return lo;
     return Math.min(hi, Math.max(lo, n));
   }
-  // Commit HSV → hex and notify (also while dragging SV/Hue). The fields follow through the rgb/hsl derivations.
+  // HSV → hex, and notify (also while dragging SV/Hue). The fields follow through the rgb/hsl derivations.
   function emitHsv() {
     hex = hsvToHex(h, s, v);
     value = hex;
-    onpick?.(hex, hex);
+    notify(hex);
+  }
+  // Tells the color picked: one that comes while a pointer holds the plane or the strip is not
+  // settled on yet, also one typed in a field, whose change comes when the press takes its focus
+  function notify(name: string) {
+    onpick?.(hex, name);
+    if (svDragging || hueDragging) oninput?.(hex);
+    else oncommit?.(hex, name);
+  }
+  // A drag ended: its last color is settled on, unless another pointer still holds the other part
+  function settle() {
+    if (!svDragging && !hueDragging) oncommit?.(hex, hex);
   }
   // hex → HSV. Makes SV/Hue follow when a preset or a field changes the color.
   function syncHsvFromHex() {
@@ -208,14 +233,14 @@
     hex = next;
     value = next;
     syncHsvFromHex();
-    onpick?.(hex, hex);
+    notify(hex);
   }
 
   function pick(sw: { name: string; hex: string }) {
     hex = sw.hex;
     value = sw.hex;
     syncHsvFromHex();
-    onpick?.(sw.hex, sw.name);
+    notify(sw.name);
   }
   // Commit the Hex field. Accepts only #RRGGBB / #RGB; invalid input reverts to the current value.
   function commitHex(e: Event) {
@@ -256,9 +281,12 @@
   function svMove(e: PointerEvent) {
     if (svDragging) svAt(e.clientX, e.clientY);
   }
+  // Let go, or the pointer was canceled
   function svUp(e: PointerEvent) {
+    if (!svDragging) return;
     svDragging = false;
-    svEl?.releasePointerCapture(e.pointerId);
+    if (e.type === 'pointerup') svEl?.releasePointerCapture(e.pointerId);
+    settle();
   }
   function svKey(e: KeyboardEvent) {
     const step = 0.02;
@@ -288,8 +316,10 @@
     if (hueDragging) hueAt(e.clientX);
   }
   function hueUp(e: PointerEvent) {
+    if (!hueDragging) return;
     hueDragging = false;
-    hueEl?.releasePointerCapture(e.pointerId);
+    if (e.type === 'pointerup') hueEl?.releasePointerCapture(e.pointerId);
+    settle();
   }
   function hueKey(e: KeyboardEvent) {
     const step = 2;
@@ -352,6 +382,7 @@
       onpointerdown={svDown}
       onpointermove={svMove}
       onpointerup={svUp}
+      onpointercancel={svUp}
       onkeydown={svKey}
     >
       <span class="knob" style:left="{s * 100}%" style:top="{(1 - v) * 100}%"></span>
@@ -370,6 +401,7 @@
         onpointerdown={hueDown}
         onpointermove={hueMove}
         onpointerup={hueUp}
+        onpointercancel={hueUp}
         onkeydown={hueKey}
       >
         <span class="knob" style:left="{(h / 360) * 100}%" style:top="50%"></span>
@@ -451,6 +483,8 @@
   }
   // The plane and the strip are pictures of the color space; their gradients are values
   .sv {
+    /* A touch drags the color and does not scroll the page, which would cancel the pointer */
+    touch-action: none;
     position: relative;
     height: 7.5rem;
     background-image:
@@ -458,6 +492,7 @@
       linear-gradient(to right, #fff, var(--kata-color-picker-hue, #0033ff));
   }
   .hue {
+    touch-action: none;
     position: relative;
     flex: 1 1 auto;
     min-width: 0;

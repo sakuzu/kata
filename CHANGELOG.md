@@ -14,6 +14,17 @@ follows semantic versioning.
 - Added: `onpress` on LayerTree, called with the id of a pressed row
   that is not selectable (`selectable: false`), for a row that does
   something of its own, such as showing the rest of a long group.
+- Added: `oninput` and `oncommit` on ColorPicker. `oninput` is called with
+  each color while the plane or the strip is dragged, `oncommit` once with
+  the color settled on: when the drag is let go or canceled, and at each
+  preset, field, arrow key and use of the eyedropper. `onpick` comes at
+  each change as before.
+- Added: `onpick` on FieldList, called with each color of a color field
+  while it is dragged. With it, `onchange` reports the color settled on
+  only; without it nothing changes.
+- Fixed: a drag of the plane or the strip of ColorPicker ends when its
+  pointer is canceled. The color went on following the pointer after it.
+  A touch on them drags the color and no longer scrolls the page.
 
 ## [1.10.0] - 2026-10-07
 

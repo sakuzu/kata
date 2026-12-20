@@ -23,7 +23,9 @@ default colors).
 | `format` | `hex` | The format the fields start in: `hex`, `rgb` or `hsl` |
 | `bare` | `false` | Keeps only its padding, for a slot with a surface |
 | `title` | the `color` message | The title |
-| `onpick` | | Called with the color and its name (the hex without one) |
+| `onpick` | | Called at each change with the color and its name |
+| `oninput` | | Called with each color while it is dragged |
+| `oncommit` | | Called once with the color settled on and its name |
 | `onclose` | | Called by the close button |
 
 ## Contract
@@ -36,6 +38,18 @@ the format. The plane and the strip follow the pointer and the arrow
 keys; their knobs are the square of an icon with two edges, so they show
 on any color. The eyedropper works where the browser has the EyeDropper
 API. An invalid hex code is turned back to the current color.
+
+The name of a color that is no preset is its hex. `onpick` comes at each
+change of the color. Two others tell the colors of a drag from the one
+settled on. `oninput` comes when a pointer presses the plane or the strip
+and at each move until it lets go. `oncommit` comes once per choice: when
+the pointer lets go (or is canceled), with the last of these colors
+again, and at each preset, field, arrow key and use of the eyedropper. A
+color picked one of these ways while the pointer is held is part of the
+drag: it goes to `oninput`, and the release settles on the last color
+under its hex. Use `oncommit` where applying a color is heavy, or where
+each choice is one step to undo. A board taken away in the middle of a
+drag tells no color settled on.
 
 ## Example
 

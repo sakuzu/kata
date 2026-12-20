@@ -72,8 +72,10 @@
   //              keeps that width at the start of the value column
   //   select     NativeSelect of the options; the option's value
   //   color      a button with a Swatch and the value, which opens a ColorPicker; #RRGGBB, per
-  //              pick. With oncolor, the button opens nothing and calls oncolor(key), so that the
-  //              application opens its own picker
+  //              pick, also while a color is dragged. With onpick(key, hex), the colors of a drag
+  //              go there and onchange reports the color settled on only, the button showing the
+  //              color as it moves. With oncolor, the button opens nothing and calls oncolor(key),
+  //              so that the application opens its own picker
   //   toggle     Toggle at the end of the row; a boolean
   //   slider     Slider with the value and its unit; a number, when it is let go. oninput(key,
   //              value) follows it while it is dragged
@@ -90,6 +92,7 @@
     fields,
     onchange,
     oninput,
+    onpick,
     oncolor,
     field,
     end,
@@ -100,6 +103,9 @@
     onchange?: (key: string, value: unknown) => void;
     /** Called with the key and the value of a slider at each value while it is dragged */
     oninput?: (key: string, value: number) => void;
+    /** Called with the key and the color of a color field at each color while it is dragged;
+     * onchange then reports the color settled on only */
+    onpick?: (key: string, hex: string) => void;
     /** Called with the key of a color field when its button is pressed; it then opens no picker */
     oncolor?: (key: string) => void;
     /** Draws the control of a custom field (a snippet that receives the spec) */
@@ -111,6 +117,9 @@
   const uid = $props.id();
   // The value of a slider while it is dragged, by key; it is reported when the slider is let go
   const dragging = new SvelteMap<string, number>();
+  // The color of a field while it is dragged in its picker, by key, with onpick; it is reported when
+  // the pointer lets go, and forgotten when the picker closes before that
+  const picking = new SvelteMap<string, string>();
 
   const report = (key: string, value: unknown) => onchange?.(key, value);
   const text = (f: FieldSpec) => (f.mixed || f.value == null ? '' : String(f.value));
@@ -183,28 +192,49 @@
           onchange={(v) => report(f.key, v)}
         />
       {:else if f.kind === 'color'}
-        <Dropdown bare block align="start" role="box">
+        {@const picked = picking.get(f.key)}
+        {@const mixed = f.mixed && picked === undefined}
+        {@const color = picked ?? text(f)}
+        <Dropdown
+          bare
+          block
+          align="start"
+          role="box"
+          onOpenChange={(open) => {
+            // Closed in the middle of a drag, or drawn again after it was taken away in one
+            if (!open) picking.delete(f.key);
+          }}
+        >
           {#snippet trigger(toggle, open)}
             <Button
               trailing="chevron-down"
               clamp
-              mono={!f.mixed}
+              mono={!mixed}
               disabled={f.disabled}
               aria-label={f.label}
               aria-haspopup={oncolor ? undefined : 'dialog'}
               aria-expanded={oncolor ? undefined : open}
               onclick={oncolor ? () => oncolor(f.key) : toggle}
-              mark={f.mixed ? undefined : swatch}
+              mark={mixed ? undefined : swatch}
             >
-              {f.mixed ? getMessages().mixed : text(f)}
+              {mixed ? getMessages().mixed : color}
             </Button>
-            {#snippet swatch()}<Swatch color={text(f)} />{/snippet}
+            {#snippet swatch()}<Swatch {color} />{/snippet}
           {/snippet}
           {#snippet panel(close)}
             <ColorPicker
               value={f.mixed ? '#000000' : text(f)}
               title={f.label}
-              onpick={(hex) => report(f.key, hex)}
+              onpick={onpick ? undefined : (hex) => report(f.key, hex)}
+              oninput={onpick &&
+                ((hex) => {
+                  picking.set(f.key, hex);
+                  onpick(f.key, hex);
+                })}
+              oncommit={(hex) => {
+                picking.delete(f.key);
+                if (onpick) report(f.key, hex);
+              }}
               onclose={close}
             />
           {/snippet}

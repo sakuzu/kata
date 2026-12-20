@@ -277,6 +277,132 @@ describe('FieldList', () => {
     expect(onchange).toHaveBeenCalledWith('opacity', 60);
   });
 
+  describe('a color dragged in its picker', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Opens the picker of Fill and presses its plane, which jsdom gives no size nor capture */
+    async function press(props: Record<string, unknown>) {
+      const { prototype } = HTMLElement;
+      prototype.setPointerCapture = () => {};
+      prototype.releasePointerCapture = () => {};
+      vi.spyOn(prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100));
+      const view = render(FieldList, { fields, field, ...props });
+      const button = view.getByRole('button', { name: 'Fill' });
+      await fireEvent.click(button);
+      await tick();
+      const plane = view.getByRole('slider', { name: 'Saturation and value' });
+      await fireEvent.pointerDown(plane, { clientX: 50, clientY: 50 });
+      await fireEvent.pointerMove(plane, { clientX: 60, clientY: 50 });
+      return { ...view, button, plane };
+    }
+
+    it('goes to onpick, and to onchange once when let go', async () => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const { button, plane } = await press({ onchange, onpick });
+      expect(onpick).toHaveBeenCalledTimes(2);
+      expect(onchange).not.toHaveBeenCalled();
+      const [key, last] = onpick.mock.calls[1];
+      expect(key).toBe('fill');
+      expect(button.textContent).toContain(last);
+      await fireEvent.pointerUp(plane);
+      expect(onchange.mock.calls).toEqual([['fill', last]]);
+      expect(onpick).toHaveBeenCalledTimes(2);
+      // The value of the field again, which the application gives
+      expect(button.textContent).toContain('#E5484D');
+    });
+
+    it('goes to onchange at each color without onpick', async () => {
+      const onchange = vi.fn();
+      const { plane } = await press({ onchange });
+      expect(onchange).toHaveBeenCalledTimes(2);
+      await fireEvent.pointerUp(plane);
+      expect(onchange).toHaveBeenCalledTimes(2);
+    });
+
+    it('is forgotten when the picker closes before the pointer lets go', async () => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const { button, getByRole } = await press({ onchange, onpick });
+      expect(button.textContent).not.toContain('#E5484D');
+      await fireEvent.click(button);
+      await tick();
+      expect(button.textContent).toContain('#E5484D');
+      expect(onchange).not.toHaveBeenCalled();
+      // Nothing is held in the picker opened next: a preset is settled on at once
+      await fireEvent.click(button);
+      await tick();
+      await fireEvent.click(getByRole('radio', { name: 'Blue' }));
+      expect(onpick).toHaveBeenCalledTimes(2);
+      expect(onchange.mock.calls).toEqual([['fill', '#2D7FF9']]);
+    });
+
+    it('goes to onpick only when the fields are given anew at each color, another field added', async () => {
+      const onchange = vi.fn();
+      const line: FieldSpec = { key: 'line', kind: 'color', label: 'Line', value: '#000000' };
+      const extra: FieldSpec = { key: 'extra', kind: 'color', label: 'Extra', value: '#000000' };
+      let rerender: (props: Record<string, unknown>) => Promise<void> = async () => {};
+      const colors: string[] = [];
+      const renders: Promise<void>[] = [];
+      const onpick = (_key: string, hex: string) => {
+        colors.push(hex);
+        const next = fields.map((f) => (f.key === 'fill' ? { ...f, value: hex } : { ...f }));
+        renders.push(
+          rerender({ fields: [...next, { ...line }, ...(colors.length > 2 ? [extra] : [])] }),
+        );
+      };
+      const view = await press({ fields: [...fields, line], onchange, onpick });
+      rerender = view.rerender;
+      for (const clientX of [65, 70, 75, 80]) {
+        await fireEvent.pointerMove(view.plane, { clientX, clientY: 50 });
+        await tick();
+      }
+      await Promise.all(renders);
+      expect(view.getByRole('button', { name: 'Extra' })).toBeTruthy();
+      expect(colors).toHaveLength(6);
+      expect(onchange).not.toHaveBeenCalled();
+      await fireEvent.pointerUp(view.plane);
+      expect(onchange.mock.calls).toEqual([['fill', colors[5]]]);
+    });
+
+    it('is forgotten when its field is taken away', async () => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const line: FieldSpec = { key: 'line', kind: 'color', label: 'Line', value: '#000000' };
+      const { rerender, getByRole } = await press({ fields: [...fields, line], onchange, onpick });
+      await rerender({ fields: [line] });
+      await fireEvent.click(getByRole('button', { name: 'Line' }));
+      await tick();
+      await fireEvent.keyDown(getByRole('slider', { name: 'Hue' }), { key: 'ArrowRight' });
+      expect(onchange).toHaveBeenCalledOnce();
+      expect(onchange.mock.calls[0][0]).toBe('line');
+      await rerender({ fields: [...fields, line] });
+      expect(getByRole('button', { name: 'Fill' }).textContent).toContain('#E5484D');
+    });
+
+    it('shows the color dragged in place of the mixed values', async () => {
+      const mixed = fields.map((f) => (f.key === 'fill' ? { ...f, mixed: true } : f));
+      const onpick = vi.fn();
+      const { button } = await press({ fields: mixed, onpick });
+      expect(button.textContent).toContain(onpick.mock.calls[1][1]);
+    });
+
+    it('tells onchange once for a preset, a field and an arrow key with onpick', async () => {
+      const onchange = vi.fn();
+      const onpick = vi.fn();
+      const { getByRole } = render(FieldList, { fields, field, onchange, onpick });
+      await fireEvent.click(getByRole('button', { name: 'Fill' }));
+      await tick();
+      await fireEvent.click(getByRole('radio', { name: 'Blue' }));
+      await fireEvent.change(getByRole('textbox', { name: 'Color code' }), {
+        target: { value: '#0f0' },
+      });
+      await fireEvent.keyDown(getByRole('slider', { name: 'Hue' }), { key: 'ArrowRight' });
+      expect(onchange).toHaveBeenCalledTimes(3);
+      expect(onpick).not.toHaveBeenCalled();
+    });
+  });
+
   it('leaves the picker of a color to the application with oncolor', async () => {
     const oncolor = vi.fn();
     const { getByRole, queryByRole } = render(FieldList, { fields, oncolor, field });
