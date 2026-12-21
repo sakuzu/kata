@@ -14,7 +14,8 @@
 //                control without a line or a surface, centred on it)
 //   has          a component never looks at its content with :has(); only :has(+ …), the next
 //                sibling, is allowed
-//   media        no @media for widths; the widths are the container queries of the mixins
+//   media        no @media for widths; the widths are the container queries of the mixins. The
+//                features of the user's settings and of the pointer (hover, pointer) are not widths
 //   margin       the root element of a component has no outer margin (layouts and Prose aside)
 //   tokens       every custom property a component reads is defined by the foundation or by a
 //                component
@@ -242,7 +243,11 @@ for (const file of components) {
       report(file, line, 'this component does not trim text');
     if (/:has\((?!\s*\+)/.test(text))
       report(file, line, ':has() looks at the content; only :has(+ …)');
-    if (/@media\b(?!\s*\((prefers-reduced-motion|prefers-contrast)|\s*print)/.test(text))
+    if (
+      /@media\b(?!\s*\((prefers-reduced-motion|prefers-contrast|(any-)?pointer|(any-)?hover)|\s*print)/.test(
+        text,
+      )
+    )
       report(file, line, '@media for a width; use the narrow, mid or tiny mixin');
   });
 

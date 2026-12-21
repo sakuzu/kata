@@ -1,32 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import LayerTree, { type TreeNode } from '../../src/svelte/components/LayerTree.svelte';
-
-// SortableJS needs real pointer input; the tests call the hooks the action gives it, as SortableJS
-// does during a drag
-type Options = {
-  group: { put: (to: unknown, from: unknown, el: HTMLElement) => boolean };
-  onStart: (e: { from: HTMLElement; item: HTMLElement }) => void;
-  onEnd: (e: {
-    item: HTMLElement;
-    from: HTMLElement;
-    to: HTMLElement;
-    oldIndex: number;
-    newIndex: number;
-  }) => void;
-};
-const created = vi.hoisted(() => [] as { el: HTMLElement; options: unknown }[]);
-vi.mock('sortablejs', () => ({
-  default: {
-    create: (el: HTMLElement, options: unknown) => {
-      created.push({ el, options });
-      return { destroy: () => {} };
-    },
-  },
-}));
-const optionsOf = (el: Element | null) =>
-  created.filter((c) => c.el === el).at(-1)?.options as Options;
 
 const settle = async () => {
   await tick();
@@ -81,11 +56,51 @@ const row = (container: HTMLElement, id: string) => {
   if (!el) throw new Error(`no row ${id}`);
   return el;
 };
-const zoneOf = (container: HTMLElement, id: string | null) =>
-  container.querySelector<HTMLElement>(`[data-container="${id ? `node:${id}` : 'root'}"]`);
 
-beforeEach(() => {
-  created.length = 0;
+// jsdom lays nothing out: each row is 28px high, one under the other from the top, 300px wide; an
+// element around rows takes their box
+const ROW = 28;
+function layOut() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const all = [...document.querySelectorAll('[role="treeitem"]')];
+    const mine = this.matches('[role="treeitem"]')
+      ? [this]
+      : [...this.querySelectorAll('[role="treeitem"]')];
+    const at = mine.map((e) => all.indexOf(e)).filter((i) => i >= 0);
+    if (at.length === 0) return new DOMRect(0, 0, 0, 0);
+    const lo = Math.min(...at);
+    const hi = Math.max(...at);
+    return new DOMRect(0, lo * ROW, 300, (hi - lo + 1) * ROW);
+  });
+}
+// The y of a share of the row at a position (0 its top, 1 its bottom)
+const yOf = (i: number, share: number) => i * ROW + share * ROW;
+
+type Pointer = { type?: 'mouse' | 'touch' | 'pen'; id?: number };
+const init = (x: number, y: number, { type = 'mouse', id = 1 }: Pointer = {}) => ({
+  pointerId: id,
+  pointerType: type,
+  isPrimary: true,
+  button: 0,
+  clientX: x,
+  clientY: y,
+});
+/** Presses on an element of a row at its position, and moves the pointer to x and y */
+async function press(el: Element, i: number, x: number, y: number, pointer: Pointer = {}) {
+  await fireEvent.pointerDown(el, init(100, yOf(i, 0.5), pointer));
+  await fireEvent.pointerMove(window, init(x, y, pointer));
+}
+const release = (x: number, y: number, pointer: Pointer = {}) =>
+  fireEvent.pointerUp(window, init(x, y, pointer));
+/** Drags the row at position i to x and y, and lets it go */
+async function dragTo(container: HTMLElement, id: string, i: number, x: number, y: number) {
+  await press(row(container, id), i, x, y);
+  await release(x, y);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe('LayerTree', () => {
@@ -255,7 +270,8 @@ describe('LayerTree', () => {
     expect(document.activeElement).toBe(row(container, 'l1'));
   });
 
-  it('reports a drop as the new parent and index', async () => {
+  it('reports a drop as the new parent, the index and the row next to it', async () => {
+    layOut();
     const onmove = vi.fn();
     const { container } = render(LayerTree, {
       nodes: sample(),
@@ -263,54 +279,298 @@ describe('LayerTree', () => {
       expanded: open,
       onmove,
     });
-    const from = zoneOf(container, 'l1');
-    const to = zoneOf(container, 'g1');
-    const item = container.querySelector<HTMLElement>('[data-sortable-item][data-id="c"]');
-    if (!from || !to || !item) throw new Error('no zone');
-    const o = optionsOf(from);
-    o.onStart({ from, item });
-    o.onEnd({ item, from, to, oldIndex: 2, newIndex: 0 });
-    expect(onmove).toHaveBeenCalledWith({ id: 'c', parentId: 'g1', index: 0 });
-    const root = zoneOf(container, null);
-    if (!root) throw new Error('no root');
-    const layer = container.querySelector<HTMLElement>('[data-sortable-item][data-id="l2"]');
-    if (!layer) throw new Error('no layer');
-    optionsOf(root).onStart({ from: root, item: layer });
-    optionsOf(root).onEnd({ item: layer, from: root, to: root, oldIndex: 1, newIndex: 0 });
-    expect(onmove).toHaveBeenLastCalledWith({ id: 'l2', parentId: null, index: 0 });
+    // The rows: l1 0, g1 1, a 2, b 3, c 4, l2 5, d 6. c onto the top of a: the front of g1
+    await dragTo(container, 'c', 4, 200, yOf(2, 0.1));
+    expect(onmove).toHaveBeenLastCalledWith({
+      id: 'c',
+      parentId: 'g1',
+      index: 0,
+      ref: 'a',
+      side: 'above',
+    });
+    // A layer to the top
+    await dragTo(container, 'l2', 5, 200, yOf(0, 0.1));
+    expect(onmove).toHaveBeenLastCalledWith({
+      id: 'l2',
+      parentId: null,
+      index: 0,
+      ref: 'l1',
+      side: 'above',
+    });
+    // b under c, in the same layer: its index leaves b itself out
+    await dragTo(container, 'b', 3, 200, yOf(4, 0.9));
+    expect(onmove).toHaveBeenLastCalledWith({
+      id: 'b',
+      parentId: 'l1',
+      index: 2,
+      ref: 'c',
+      side: 'below',
+    });
+    // The same line with the pointer left of the layer's children: after the layer, at the root
+    await dragTo(container, 'b', 3, 5, yOf(4, 0.9));
+    expect(onmove).toHaveBeenLastCalledWith({
+      id: 'b',
+      parentId: null,
+      index: 1,
+      ref: 'l2',
+      side: 'above',
+    });
+    // The middle of a container: into it, at its front
+    await dragTo(container, 'b', 3, 200, yOf(5, 0.5));
+    expect(onmove).toHaveBeenLastCalledWith({
+      id: 'b',
+      parentId: 'l2',
+      index: 0,
+      ref: null,
+      side: 'above',
+    });
+    // Where it was: nothing moves
+    onmove.mockClear();
+    await dragTo(container, 'b', 3, 200, yOf(3, 0.9));
+    expect(onmove).not.toHaveBeenCalled();
   });
 
-  it('keeps a group at its depth unless allowNesting, and never drops a node into itself', () => {
-    const put = (container: HTMLElement, zone: string | null, id: string) => {
-      const el = container.querySelector<HTMLElement>(`[data-sortable-item][data-id="${id}"]`);
-      if (!el) throw new Error(`no item ${id}`);
-      return optionsOf(zoneOf(container, zone)).group.put(null, null, el);
-    };
+  it('keeps a group at its depth unless allowNesting, and never drops a node into itself', async () => {
+    layOut();
+    const onmove = vi.fn();
     const kept = render(LayerTree, {
       nodes: sample(),
       label: 'Layers',
       expanded: open,
-      onmove: () => {},
-    }).container;
-    expect(put(kept, 'l2', 'g1')).toBe(true); // a group into another layer: the same depth
-    expect(put(kept, 'g1', 'l2')).toBe(false); // a layer into a group
-    expect(put(kept, null, 'g1')).toBe(false); // a group out to the root
-    expect(put(kept, 'l1', 'l2')).toBe(false); // a layer into a layer
-    expect(put(kept, 'g1', 'd')).toBe(true); // a leaf anywhere
-    expect(put(kept, null, 'd')).toBe(true);
+      onmove,
+    });
+    // A group into another layer: the same depth
+    await dragTo(kept.container, 'g1', 1, 200, yOf(6, 0.1));
+    expect(onmove).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'g1', parentId: 'l2' }));
+    // A group out to the root: nowhere to land, and no line
+    onmove.mockClear();
+    await press(row(kept.container, 'g1'), 1, 200, yOf(0, 0.1));
+    expect(kept.container.querySelector('[data-role="rule"]')).toBeNull();
+    await release(200, yOf(0, 0.1));
+    expect(onmove).not.toHaveBeenCalled();
+    // A layer on the middle of another layer does not go in: it lands beside it
+    await dragTo(kept.container, 'l1', 0, 200, yOf(5, 0.5));
+    expect(onmove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'l1', parentId: null, index: 1, ref: 'l2', side: 'below' }),
+    );
+    kept.unmount();
 
-    created.length = 0;
+    onmove.mockClear();
     const nested = render(LayerTree, {
       nodes: sample(),
       label: 'Layers',
       expanded: open,
-      onmove: () => {},
+      onmove,
       allowNesting: true,
       canDrop: (node, parent) => !(node.kind === 'shape' && parent === null),
-    }).container;
-    expect(put(nested, 'l2', 'l1')).toBe(true);
-    expect(put(nested, 'g1', 'l1')).toBe(false); // into itself
-    expect(put(nested, null, 'd')).toBe(false); // the application's rule
+    });
+    await dragTo(nested.container, 'l2', 5, 200, yOf(0, 0.5));
+    expect(onmove).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l2', parentId: 'l1' }));
+    // Into itself: l1 on its own group lands nowhere inside itself
+    onmove.mockClear();
+    await dragTo(nested.container, 'l1', 0, 200, yOf(1, 0.5));
+    expect(onmove).not.toHaveBeenCalled();
+    // The application's rule: a shape stays out of the root
+    await dragTo(nested.container, 'd', 6, 5, yOf(0, 0.1));
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it('shows the line of a drop and the container it goes into, and a copy of the row', async () => {
+    layOut();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove: () => {},
+    });
+    await press(row(container, 'c'), 4, 200, yOf(2, 0.1));
+    const line = container.querySelector<HTMLElement>('[data-role="rule"]');
+    expect(line?.style.getPropertyValue('--kata-tree-depth')).toBe('2');
+    expect(line?.parentElement?.style.top).toBe(`${yOf(2, 0)}px`);
+    // The row stays, dimmed; the copy is not a row
+    expect(row(container, 'c').parentElement?.hasAttribute('data-dragging')).toBe(true);
+    expect(container.querySelectorAll('[data-node="c"]')).toHaveLength(1);
+    expect(container.querySelector('[data-drag-copy]')?.textContent).toContain('c');
+    await fireEvent.pointerMove(window, init(200, yOf(5, 0.5)));
+    expect(container.querySelector('[data-role="rule"]')).toBeNull();
+    expect(row(container, 'l2').parentElement?.hasAttribute('data-drop-into')).toBe(true);
+    await release(200, yOf(5, 0.5));
+    expect(container.querySelector('[data-drag-copy]')).toBeNull();
+    expect(container.querySelector('[data-drop-into], [data-dragging]')).toBeNull();
+  });
+
+  it('opens a closed container after a moment under the dragged row', async () => {
+    layOut();
+    vi.useFakeTimers();
+    const onexpand = vi.fn();
+    const onmove = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: ['l2'],
+      onexpand,
+      onmove,
+    });
+    // The rows: l1 0 (closed), l2 1, d 2
+    await press(row(container, 'd'), 2, 200, yOf(0, 0.5));
+    vi.advanceTimersByTime(500);
+    expect(onexpand).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    expect(onexpand).toHaveBeenCalledExactlyOnceWith('l1', true);
+    await release(200, yOf(0, 0.5));
+    expect(onmove).toHaveBeenCalledWith({
+      id: 'd',
+      parentId: 'l1',
+      index: 0,
+      ref: null,
+      side: 'above',
+    });
+  });
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['pointercancel', () => fireEvent.pointerCancel(window, init(200, 10))],
+    ['the window losing the focus', () => fireEvent.blur(window)],
+  ])('stops a drag with %s, without a drop', async (_name, stop) => {
+    layOut();
+    const onmove = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove,
+    });
+    await press(row(container, 'c'), 4, 200, yOf(2, 0.1));
+    await stop();
+    expect(container.querySelector('[data-drag-copy], [data-role="rule"]')).toBeNull();
+    await release(200, yOf(2, 0.1));
+    expect(onmove).not.toHaveBeenCalled();
+  });
+
+  it('selects nothing with the click after a drag, and selects after a smaller move', async () => {
+    layOut();
+    const onselect = vi.fn();
+    const onmove = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onselect,
+      onmove,
+    });
+    await dragTo(container, 'c', 4, 200, yOf(2, 0.1));
+    await fireEvent.click(row(container, 'c'));
+    expect(onmove).toHaveBeenCalledOnce();
+    expect(onselect).not.toHaveBeenCalled();
+    // 10px is not a drag yet: the press stays a click
+    await new Promise((r) => setTimeout(r, 0));
+    await press(row(container, 'b'), 3, 100, yOf(3, 0.5) + 10);
+    await release(100, yOf(3, 0.5) + 10);
+    await fireEvent.click(row(container, 'b'));
+    expect(onmove).toHaveBeenCalledOnce();
+    expect(onselect).toHaveBeenCalledWith(['b'], expect.objectContaining({ pressed: 'b' }));
+  });
+
+  it('starts no drag from the eye, the lock or the chevron, which stay pressable', async () => {
+    layOut();
+    const onmove = vi.fn();
+    const onvisible = vi.fn();
+    const onlock = vi.fn();
+    const onexpand = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove,
+      onvisible,
+      onlock,
+      onexpand,
+    });
+    for (const name of ['Hide', 'Lock', 'Collapse']) {
+      const button = row(container, 'l1').querySelector<HTMLElement>(`[aria-label="${name}"]`);
+      if (!button) throw new Error(`no ${name}`);
+      await press(button, 0, 200, yOf(5, 0.9));
+      await release(200, yOf(5, 0.9));
+      expect(container.querySelector('[data-drag-copy]')).toBeNull();
+      await fireEvent.click(button);
+    }
+    expect(onmove).not.toHaveBeenCalled();
+    expect(onvisible).toHaveBeenCalledWith('l1', false);
+    expect(onlock).toHaveBeenCalledWith('l1', true);
+    expect(onexpand).toHaveBeenCalledWith('l1', false);
+  });
+
+  it('picks a row up by its grip only with touch, a pen or gripOnly', async () => {
+    layOut();
+    const onmove = vi.fn();
+    const props = { nodes: sample(), label: 'Layers', expanded: open, onmove };
+    const { container, rerender } = render(LayerTree, props);
+    const grip = (id: string) => row(container, id).querySelector('[data-grip]') as Element;
+    // A finger on the row scrolls: no drag
+    await press(row(container, 'c'), 4, 100, yOf(2, 0.1), { type: 'touch' });
+    await release(100, yOf(2, 0.1), { type: 'touch' });
+    expect(onmove).not.toHaveBeenCalled();
+    // On the grip, 5px is a drag
+    await press(grip('c'), 4, 100, yOf(4, 0.5) + 5, { type: 'touch' });
+    expect(container.querySelector('[data-drag-copy]')).not.toBeNull();
+    await fireEvent.pointerMove(window, init(200, yOf(2, 0.1), { type: 'touch' }));
+    await release(200, yOf(2, 0.1), { type: 'touch' });
+    expect(onmove).toHaveBeenCalledOnce();
+    await press(grip('b'), 3, 200, yOf(2, 0.1), { type: 'pen' });
+    await release(200, yOf(2, 0.1), { type: 'pen' });
+    expect(onmove).toHaveBeenCalledTimes(2);
+    // gripOnly: the mouse too
+    await rerender({ ...props, gripOnly: true });
+    await dragTo(container, 'c', 4, 200, yOf(2, 0.1));
+    expect(onmove).toHaveBeenCalledTimes(2);
+    await press(grip('c'), 4, 200, yOf(2, 0.1));
+    await release(200, yOf(2, 0.1));
+    expect(onmove).toHaveBeenCalledTimes(3);
+  });
+
+  it('lays the rows flat, with their level, their place and the number of their siblings', () => {
+    const { container } = render(LayerTree, { nodes: sample(), label: 'Layers', expanded: open });
+    expect(container.querySelector('[role="group"]')).toBeNull();
+    const items = [...container.querySelectorAll('[role="treeitem"]')];
+    expect(items.map((e) => e.getAttribute('data-id'))).toEqual([
+      'l1',
+      'g1',
+      'a',
+      'b',
+      'c',
+      'l2',
+      'd',
+    ]);
+    expect(items.map((e) => e.getAttribute('aria-level'))).toEqual([
+      '1',
+      '2',
+      '3',
+      '2',
+      '2',
+      '1',
+      '2',
+    ]);
+    expect(items.map((e) => e.getAttribute('aria-posinset'))).toEqual([
+      '1',
+      '1',
+      '1',
+      '2',
+      '3',
+      '2',
+      '1',
+    ]);
+    expect(items.map((e) => e.getAttribute('aria-setsize'))).toEqual([
+      '2',
+      '3',
+      '1',
+      '3',
+      '3',
+      '2',
+      '1',
+    ]);
+    // What the core's UI reads from a pressed row
+    expect(items[3].hasAttribute('data-sortable-item')).toBe(true);
+    expect(items[3].getAttribute('data-kind')).toBe('shape');
   });
 
   it('opens the add menu in its head and draws a kind through row', async () => {
@@ -352,19 +612,24 @@ describe('LayerTree', () => {
     expect(names('b')).toEqual(['Hide']);
   });
 
-  it('does not pick up a row with draggable false, and shows no grip on it', () => {
+  it('does not pick up a row with draggable false, and shows no grip on it', async () => {
+    layOut();
+    const onmove = vi.fn();
     const { container } = render(LayerTree, {
       nodes: [{ ...leaf('a'), draggable: false }, leaf('b')],
       label: 'Layers',
       gripOnly: true,
-      onmove: () => {},
+      onmove,
     });
     expect(row(container, 'a').querySelector('[data-grip]')).toBeNull();
     expect(row(container, 'b').querySelector('[data-grip]')).not.toBeNull();
-    // The row is filtered out of the drag: a press on it never starts one
-    const filter = (optionsOf(zoneOf(container, null)) as unknown as { filter: string }).filter;
-    expect(row(container, 'a').closest(filter)).not.toBeNull();
-    expect(row(container, 'b').closest(filter)).toBeNull();
+    // A press on it never starts a drag
+    await press(row(container, 'a'), 0, 200, yOf(1, 0.9), { type: 'touch' });
+    await release(200, yOf(1, 0.9));
+    await fireEvent.pointerDown(row(container, 'a'), init(100, yOf(0, 0.5)));
+    await fireEvent.pointerMove(window, init(200, yOf(1, 0.9)));
+    await release(200, yOf(1, 0.9));
+    expect(onmove).not.toHaveBeenCalled();
   });
 
   it('does not select a row with selectable false, but moves the focus through it', async () => {
@@ -476,11 +741,16 @@ describe('LayerTree', () => {
       onmove: () => {},
       subrows: subrows as never,
     });
-    const item = container.querySelector('[data-sortable-item][data-id="l1"]') as HTMLElement;
+    const item = container.querySelector('[data-sortable-item][data-id="l1"]')
+      ?.parentElement as HTMLElement;
     const parts = [...item.children];
     expect(parts[0].getAttribute('role')).toBe('treeitem');
     expect(parts[1].textContent?.trim()).toBe('Under First');
-    expect(parts[2].getAttribute('role')).toBe('group');
+    // The children come after, as rows of their own, one level down
+    expect(parts).toHaveLength(2);
+    const next = item.nextElementSibling?.querySelector('[role="treeitem"]');
+    expect(next?.getAttribute('data-id')).toBe('g1');
+    expect(next?.getAttribute('aria-level')).toBe('2');
     // Not a row: no treeitem, no grip, and a press selects nothing
     expect(parts[1].querySelector('[role="treeitem"], [data-grip]')).toBeNull();
     await fireEvent.click(parts[1].querySelector('.sub') as HTMLElement);

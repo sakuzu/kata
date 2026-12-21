@@ -68,10 +68,10 @@ way. For a list with depth that is not a stack of layers, use a
 | `onvisible` | | Shows the eye; called with `(id, visible)` |
 | `onlock` | | Shows the lock; called with `(id, locked)` |
 | `onrename` | | Lets a name change in place; called with `(id, name)` |
-| `onmove` | | Lets the rows be dragged; called with `{ id, parentId, index }` |
+| `onmove` | | Lets the rows be dragged; called with a `TreeMove` |
 | `allowNesting` | `false` | A group may go into another group |
 | `canDrop` | | The application's rule: `(node, parent)` may drop |
-| `gripOnly` | `false` | Rows are picked up by their grip, which always shows |
+| `gripOnly` | `false` | Any pointer takes a row by its grip, always shown |
 | `addMenu` | | The menu of the add button in the head, `MenuModel[]` |
 | `onadd` | | Called with the id of the chosen item of `addMenu` |
 | `addLabel` | "Add" | The text of the add button |
@@ -132,17 +132,43 @@ F2 or a double click renames it in place with an
 [InlineEdit](../components/inline-edit.md): Enter keeps the name and
 Escape restores it.
 
-With `onmove`, the rows are reordered by dragging through
-[sortable](../components/sortable.md): a group moves with its children,
-a closed group that the node may enter opens after a moment under the
-pointer, and a drop reports the node, its new parent (`null` at the
-root) and its index among the parent's children after the move. A node
-without children goes into any group. A group keeps its depth unless
+With `onmove`, the rows are reordered by dragging. The tree follows the
+pointer itself, with Pointer Events. A mouse picks a row up anywhere but
+on its buttons, its fields and its subrows, once it has moved 10px; a
+smaller move is a click. A finger or a pen picks a row up by its grip
+only, once it has moved 4px: the rest of the row scrolls the page with a
+swipe and selects with a tap, and on a screen with a coarse pointer the
+grip always shows. `gripOnly` asks for the grip with a mouse too.
+
+The rows do not move while dragging. The row picked up is dimmed and a
+copy of it follows the pointer; a [DropLine](../components/drop-line.md)
+shows where it would land, at the depth of the place. The upper and the
+lower quarter of a row are the boundaries above and below it; its middle
+puts the node into it when it is a group that may take the node (the
+group is outlined), and is the nearer boundary otherwise. At a boundary
+between rows of different depths, the pointer across chooses the parent:
+the deepest one whose children start left of the pointer, among the
+parents that may take the node. A closed group under the pointer opens
+after 550 ms. Near the top or the bottom of the element that scrolls the
+tree, it scrolls, faster nearer the edge and the longer the pointer stays
+there. Escape, a canceled pointer and the window losing the focus stop
+the drag without a drop, and the click that ends a drag selects nothing.
+
+A drop reports the node, its new parent (`null` at the root), its index
+among the parent's children without the node, and the child of the
+parent next to the place: `ref`, with `side` `above` or `below` it, or
+`null` at the front of the parent. A drop where the node already is
+reports nothing. A group moves with its children. A node without
+children goes into any group. A group keeps its depth unless
 `allowNesting`: it moves among its siblings and into other parents at
 the same depth, and never enters another group. No node goes into
-itself, and `canDrop` adds the application's own rule. The messages are
-`hide`, `show`, `lock`, `unlock`, `rename` (the name of the input) and
-`add`.
+itself, and `canDrop` adds the application's own rule.
+
+The rows are flat: each one is a `treeitem` with its `aria-level`,
+`aria-posinset` and `aria-setsize`, and with `data-sortable-item`,
+`data-id` and `data-kind`. No element holds the children of a group. The
+messages are `hide`, `show`, `lock`, `unlock`, `rename` (the name of the
+input) and `add`.
 
 ## Example
 

@@ -6,6 +6,29 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+- Changed: LayerTree drags its rows itself, with Pointer Events, instead
+  of SortableJS. A mouse picks a row up anywhere but on its buttons,
+  fields and subrows, after 10px; a finger or a pen by its grip only,
+  after 4px, so that a swipe on a row scrolls and a tap selects. The rows
+  stay in place: a DropLine shows where the row would land, a group it
+  would go into is outlined, and a copy of the row follows the pointer.
+  The element that scrolls the tree scrolls near its edges, faster the
+  longer the pointer stays there. Escape, a canceled pointer and the
+  window losing the focus stop a drag. `gripOnly` keeps its meaning.
+- Changed: the rows of LayerTree are flat. Each one is a `treeitem` with
+  `aria-level`, `aria-posinset` and `aria-setsize`, and carries
+  `data-sortable-item`, `data-id` and `data-kind`, which were on an
+  element around it. The elements with the role `group` that held the
+  children of a group are gone.
+- Added: `ref` and `side` in `TreeMove`, the child of the new parent next
+  to the place of a drop and the side of it (`null` and `above` at the
+  front of the parent). `index` counts as before.
+- Changed: TreeRow lets a finger on the row scroll the page and not on
+  its grip (`touch-action`), always shows the grip on a screen with a
+  coarse pointer, and has `data-dragging` while `dragging`. A row with
+  `data-drop-into` is outlined in blue, as the group a dragged row would
+  go into. The look of a row in a drag of the sortable action stays.
+
 ## [1.11.0] - 2026-12-20
 
 A color field can tell the colors of a drag apart from the color settled

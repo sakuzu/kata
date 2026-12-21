@@ -23,9 +23,15 @@
   // row, gap-sm before the kept ones, on an opaque ground (the panel under the row's own surface).
   //
   // States: sel (selected: a double blue line on the left and the raise surface), hidden (the row
-  // hides its content: dimmed), dimmed (a parent is hidden), dragging (the row is being dragged).
-  // Attributes other than the props (data-id, data-kind, data-sortable-item for sortable) go to
-  // the row. The right and left arrow keys open and close a row that has the focus.
+  // hides its content: dimmed), dimmed (a parent is hidden), dragging (the row is being dragged:
+  // dimmed, with data-dragging). Attributes other than the props (data-id, data-kind,
+  // data-sortable-item for sortable, aria-setsize and aria-posinset in a flat tree) go to the row;
+  // data-drop-into outlines the row in blue, as the container a dragged row would go into. The
+  // right and left arrow keys open and close a row that has the focus.
+  //
+  // A finger or a pen on the row scrolls the page (touch-action: pan-y); on the grip it does not
+  // (none), so the grip can pick the row up. On a screen with a coarse pointer the grip always
+  // shows.
   //
   //   <TreeRow depth={1} expandable bind:expanded sel onclick={pick}>
   //     Background
@@ -163,6 +169,7 @@
   class:dimmed
   class:dragging
   data-dim={hidden || dimmed || dragging ? '' : undefined}
+  data-dragging={dragging ? '' : undefined}
   data-open={menuOpen ? '' : undefined}
   style:--kata-tree-depth={depth}
   role="treeitem"
@@ -215,6 +222,7 @@
   .tree-row {
     min-width: 0;
     flex: none;
+    touch-action: pan-y;
   }
   // The list item, indented by the depth; it holds the grip
   .tree-row > :global([data-role='list-item']) {
@@ -241,6 +249,7 @@
     height: h(icon-button);
     color: color(faint);
     cursor: grab;
+    touch-action: none;
     opacity: 0;
     transition: opacity 0.12s ease;
   }
@@ -258,6 +267,12 @@
   .tree-row:focus-within .grip,
   .grip.show {
     opacity: 1;
+  }
+  // Without hover, the grip always shows
+  @media (any-pointer: coarse) {
+    .grip {
+      opacity: 1;
+    }
   }
   // The chevron: a button of the icon button's square
   .chev {
@@ -348,10 +363,12 @@
   .dragging {
     opacity: dim();
   }
-  // While a drag is going on (sortable), the place where the row would drop is outlined in blue
-  // and the row that was picked up keeps the stronger surface
+  // While a drag of the sortable action is going on, the place where the row would drop is
+  // outlined in blue and the row that was picked up keeps the stronger surface. In a drag that
+  // leaves the rows in place (LayerTree), the group a row would go into is outlined
   :global(.sortghost) > .tree-row > :global([data-role='list-item']),
-  .tree-row:global(.sortghost) > :global([data-role='list-item']) {
+  .tree-row:global(.sortghost) > :global([data-role='list-item']),
+  .tree-row[data-drop-into] > :global([data-role='list-item']) {
     background: color(raise-2);
     box-shadow: inset 0 0 0 calc(#{bw()} * 2) color(blue-ink);
   }

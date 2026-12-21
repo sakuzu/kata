@@ -10,7 +10,9 @@ bind `expanded`, or handle `ontoggle` when the application keeps the
 state. Put the name, with a mark before it, in the children and the
 actions in `end`. In a tree that is reordered with
 [sortable](sortable.md), pass `data-sortable-item` and `data-id` (and
-`data-kind`) to the row.
+`data-kind`) to the row. In a flat tree, pass `aria-posinset` and
+`aria-setsize`; `data-drop-into` outlines the row as the group a dragged
+row would go into.
 
 ## Props
 
@@ -53,9 +55,13 @@ them while a menu of the row is open: the row listens for the bubbling `kata-men
 event of a [Dropdown](dropdown.md) (and so a Kebab or a Popover) among
 its actions and has `data-open` while one is open. A selected row has
 the raise surface and a double blue line along its left edge; `hidden`,
-`dimmed` and `dragging` dim the row. A row with `onclick` is pressed with a
+`dimmed` and `dragging` dim the row, and `dragging` puts `data-dragging`
+on it. A row with `onclick` is pressed with a
 click, Enter or Space; the right and left arrow keys open and close it,
-and the chevron never presses the row.
+and the chevron never presses the row. A finger or a pen on the row
+scrolls the page (`touch-action: pan-y`); on the grip it does not
+(`touch-action: none`), so that the grip can pick the row up. On a screen
+with a coarse pointer the grip always shows.
 
 ## Example
 

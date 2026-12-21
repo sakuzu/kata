@@ -6,9 +6,9 @@
 
   // Tree: a list with depth. It stacks TreeRows and DropLines only; the rows touch, and the tree's
   // outline is the edges of its rows, so the distance to what is around it belongs to the Stack it
-  // sits in. The depth of a row is its depth prop, so the elements inside a tree may be flat, or
-  // nested in groups that a drag and drop reorders (see sortable); a group needs no distance of its
-  // own.
+  // sits in. The depth of a row is its depth prop, so the elements inside a tree may be flat (as in
+  // LayerTree, whose rows tell their place with aria-posinset and aria-setsize), or nested in groups
+  // that the sortable action reorders; a group needs no distance of its own.
   //
   // flat is for a tree where no row opens: the rows leave no room for the chevron, so their text
   // starts where the head of a SectionHeader does. A row takes its height from its content (the

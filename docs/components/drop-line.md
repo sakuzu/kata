@@ -7,7 +7,9 @@ DropLine shows where a dragged item will land.
 Use it between two items of a [Tree](tree.md), or of a list, while an
 item is dragged, at the depth of the place it marks. With
 [sortable](sortable.md), the place is shown on the item that moves
-instead, and a DropLine is for drags the application handles itself.
+instead, and a DropLine is for drags that follow the pointer without
+moving the items, as the drag of [LayerTree](../workbench/layer-tree.md)
+does.
 
 ## Props
 

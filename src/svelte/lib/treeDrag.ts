@@ -1,0 +1,475 @@
+// treeDrag: reordering the rows of a LayerTree by dragging, with Pointer Events. The rows are not
+// moved while dragging; the place where the dragged row would land is worked out from the
+// pointer and the rows' positions, and shown by the tree.
+//
+// Two parts. The rules are functions of numbers, without the DOM: which row is under the pointer
+// (rowAtY), where a drop lands (dropAt) and how fast the scroller moves near its edges
+// (scrollStep). The pointer is followed by TreeDrag, which takes the events of the pointer and
+// reads the rows, their positions and the scroller through the functions it is given; it tells
+// the tree when a drag starts, moves, lands and ends.
+
+/** A row as the rules of a drop read it */
+export interface DragRow {
+  id: string;
+  /** The depth, from 0 */
+  depth: number;
+  /** The id of the parent row, or null at the root */
+  parentId: string | null;
+  /** Its place among the children of its parent, from 0, and their number */
+  index: number;
+  siblings: number;
+  /** The row may have children (a container, even empty) */
+  expandable: boolean;
+  /** Its children show */
+  expanded: boolean;
+}
+
+/** The rows in their order, and where each one is (in px, down from the top of the first row) */
+export interface DragRows {
+  readonly count: number;
+  /** The row at a position, or undefined when there is none */
+  row(i: number): DragRow | undefined;
+  /** The position of the row of an id, or -1 */
+  indexOf(id: string): number;
+  /** The top of the row at a position */
+  top(i: number): number;
+  /** The height of the row at a position */
+  height(i: number): number;
+}
+
+/** Where a drop lands */
+export interface DropTarget {
+  /** line: between two rows; into: in the container under the pointer, before its children */
+  kind: 'line' | 'into';
+  /** line: the position of the row the line is above (count: after the last row); into: the row */
+  at: number;
+  /** The new parent (null for the root) */
+  parentId: string | null;
+  /** The depth of the place: the depth of the new parent's children */
+  depth: number;
+  /** A child of the new parent next to the place, and on which side of it; null at its front */
+  ref: string | null;
+  side: 'above' | 'below';
+  /** The place among the parent's children without the dragged row, from 0 */
+  index: number;
+}
+
+/** The share of a row's height, at its top and at its bottom, that is the boundary there */
+export const EDGE_SHARE = 0.25;
+/** How far the pointer moves before a drag starts, by its kind: a mouse, and touch or a pen */
+export const START_MOUSE = 10;
+export const START_TOUCH = 4;
+/** How long the pointer stays on a closed container before it opens (ms) */
+export const SPRING_MS = 550;
+/** The band at the top and the bottom of the scroller where it scrolls by itself (px) */
+export const SCROLL_EDGE = 40;
+/** The speed at the edge when the pointer has just arrived there (px per ms) */
+export const SCROLL_BASE = 0.72;
+/** How the speed grows with the time spent at the edge: base × min(1 + GROW × s², MAX) */
+export const SCROLL_GROW = 4;
+export const SCROLL_MAX = 60;
+
+/** The position of the row at y, or -1 above the first row and count below the last */
+export function rowAtY(rows: DragRows, y: number): number {
+  const n = rows.count;
+  if (n === 0 || y < rows.top(0)) return -1;
+  if (y >= rows.top(n - 1) + rows.height(n - 1)) return n;
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (rows.top(mid) <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
+ * Where the dragged row lands with the pointer at x and y (y in the rows' coordinates). allowed
+ * says whether the dragged row may go into a parent (null for the root); indent gives the left
+ * edge of the content of a row at a depth. null when it may land nowhere.
+ */
+export function dropAt(
+  rows: DragRows,
+  drag: DragRow,
+  x: number,
+  y: number,
+  allowed: (parentId: string | null) => boolean,
+  indent: (depth: number) => number,
+): DropTarget | null {
+  const r = rowAtY(rows, y);
+  let boundary: number;
+  if (r < 0) boundary = 0;
+  else if (r >= rows.count) boundary = rows.count;
+  else {
+    const row = rows.row(r);
+    const top = rows.top(r);
+    const h = rows.height(r);
+    const share = h > 0 ? (y - top) / h : 0;
+    if (share < EDGE_SHARE) boundary = r;
+    else if (share > 1 - EDGE_SHARE) boundary = r + 1;
+    else if (row?.expandable && allowed(row.id)) {
+      return {
+        kind: 'into',
+        at: r,
+        parentId: row.id,
+        depth: row.depth + 1,
+        ref: null,
+        side: 'above',
+        index: 0,
+      };
+    } else boundary = share < 0.5 ? r : r + 1;
+  }
+  return lineAt(rows, drag, boundary, x, allowed, indent);
+}
+
+// The parent a line between two rows puts the dragged row in, and its place there
+function lineAt(
+  rows: DragRows,
+  drag: DragRow,
+  boundary: number,
+  x: number,
+  allowed: (parentId: string | null) => boolean,
+  indent: (depth: number) => number,
+): DropTarget | null {
+  const upper = boundary > 0 ? rows.row(boundary - 1) : undefined;
+  const lower = boundary < rows.count ? rows.row(boundary) : undefined;
+  const depthOf = (id: string | null) => (id === null ? -1 : (rowOf(rows, id)?.depth ?? -1));
+
+  // The parents the line may mean: the parent of the row below, the row above when it is an open
+  // container, and the containers around the row above out to the root
+  const ids: (string | null)[] = [];
+  const add = (id: string | null) => {
+    if (!ids.includes(id)) ids.push(id);
+  };
+  if (lower) add(lower.parentId);
+  if (upper?.expandable && upper.expanded) add(upper.id);
+  for (let p = upper; p; p = p.parentId === null ? undefined : rowOf(rows, p.parentId)) {
+    add(p.parentId);
+  }
+  if (!upper && !lower) add(null);
+  const candidates = ids
+    .filter((id) => allowed(id))
+    .map((id) => ({ id, depth: depthOf(id) }))
+    .sort((a, b) => b.depth - a.depth);
+  if (candidates.length === 0) return null;
+  // The deepest one whose children start left of the pointer; else the shallowest
+  const chosen =
+    candidates.find((c) => x > indent(c.depth + 1)) ?? candidates[candidates.length - 1];
+
+  let ref: DragRow | undefined;
+  let side: 'above' | 'below' = 'above';
+  if (lower && lower.parentId === chosen.id) ref = lower;
+  else {
+    for (let p = upper; p; p = p.parentId === null ? undefined : rowOf(rows, p.parentId)) {
+      if (p.parentId === chosen.id) {
+        ref = p;
+        side = 'below';
+        break;
+      }
+    }
+  }
+  let index = 0;
+  if (ref) {
+    index = side === 'above' ? ref.index : ref.index + 1;
+    if (drag.parentId === chosen.id && drag.index < index) index--;
+  }
+  return {
+    kind: 'line',
+    at: boundary,
+    parentId: chosen.id,
+    depth: chosen.depth + 1,
+    ref: ref?.id ?? null,
+    side,
+    index,
+  };
+}
+
+function rowOf(rows: DragRows, id: string): DragRow | undefined {
+  const i = rows.indexOf(id);
+  return i < 0 ? undefined : rows.row(i);
+}
+
+/** Whether a drop leaves the dragged row where it was */
+export function staysPut(drag: DragRow, target: DropTarget): boolean {
+  return target.parentId === drag.parentId && target.index === drag.index;
+}
+
+/**
+ * How far the scroller moves in ms milliseconds, with the pointer at y and the scroller's visible
+ * part from top to bottom (all in the same coordinates), after dwell ms at the edge: negative up,
+ * positive down, 0 away from the edges. The nearer the edge, the faster; the longer at the edge,
+ * the faster.
+ */
+export function scrollStep(y: number, top: number, bottom: number, dwell: number, ms: number) {
+  const band = Math.min(SCROLL_EDGE, (bottom - top) / 3);
+  if (band <= 0) return 0;
+  let dir = 0;
+  let near = 0;
+  if (y < top + band) {
+    dir = -1;
+    near = (top + band - y) / band;
+  } else if (y > bottom - band) {
+    dir = 1;
+    near = (y - (bottom - band)) / band;
+  }
+  if (dir === 0) return 0;
+  const s = dwell / 1000;
+  const speed =
+    SCROLL_BASE * Math.max(0.2, Math.min(1, near)) * Math.min(1 + SCROLL_GROW * s * s, SCROLL_MAX);
+  return dir * speed * ms;
+}
+
+export interface TreeDragOptions {
+  /** The id of the row a press picks up, or null when the press does not start a drag */
+  pick(e: PointerEvent): string | null;
+  /** The rows now, with their positions */
+  rows(): DragRows;
+  /** Where the top and the left of the first row are, in the window's coordinates */
+  origin(): { left: number; top: number };
+  /** Whether a row may go into a parent (null for the root) */
+  allowed(id: string, parentId: string | null): boolean;
+  /** The left edge of the content of a row at a depth, from the left of the rows */
+  indent(depth: number): number;
+  /** The element that scrolls with the rows, or null */
+  scroller(): HTMLElement | null;
+  /** The element that captures the pointer during a drag */
+  capture(): Element | null;
+  /** Opens a closed container */
+  expand(id: string): void;
+  /** A drag started from a row, with the pointer at x and y in the window */
+  start(id: string, x: number, y: number): void;
+  /** The pointer is at x and y in the window, and the drop would land at target */
+  move(target: DropTarget | null, x: number, y: number): void;
+  /** The drag ended: dropped at target, or canceled (null) */
+  end(id: string, target: DropTarget | null): void;
+}
+
+/**
+ * Follows the pointer from a press on a row to a drop. Give it the presses on the rows (down);
+ * it listens to the window itself until the drag ends.
+ */
+export class TreeDrag {
+  #o: TreeDragOptions;
+  #press: { id: string; pointerId: number; x: number; y: number; type: string } | null = null;
+  #dragging = false;
+  #drag: DragRow | null = null;
+  #x = 0;
+  #y = 0;
+  #target: DropTarget | null = null;
+  #spring: { id: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  #frame = 0;
+  #last = 0;
+  #dwell = 0;
+  #scroller: HTMLElement | null = null;
+  #captured: Element | null = null;
+
+  constructor(options: TreeDragOptions) {
+    this.#o = options;
+  }
+
+  /** A drag is going on */
+  get active(): boolean {
+    return this.#dragging;
+  }
+
+  /** A press on a row: a drag starts once the pointer has moved far enough */
+  down(e: PointerEvent): void {
+    if (this.#press || e.button !== 0 || !e.isPrimary) return;
+    const id = this.#o.pick(e);
+    if (id === null) return;
+    this.#press = {
+      id,
+      pointerId: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      type: e.pointerType,
+    };
+    window.addEventListener('pointermove', this.#onMove);
+    window.addEventListener('pointerup', this.#onUp);
+    window.addEventListener('pointercancel', this.#onCancel);
+  }
+
+  /** Ends a drag without a drop, and forgets a press */
+  cancel(): void {
+    this.#finish(false);
+  }
+
+  /** Works out the drop again at the last pointer position (the rows changed or scrolled) */
+  refresh(): void {
+    if (this.#dragging) this.#update();
+  }
+
+  #onMove = (e: PointerEvent) => {
+    const press = this.#press;
+    if (!press || e.pointerId !== press.pointerId) return;
+    this.#x = e.clientX;
+    this.#y = e.clientY;
+    if (!this.#dragging) {
+      const far = press.type === 'mouse' ? START_MOUSE : START_TOUCH;
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= far) return;
+      if (!this.#begin(press, e)) return;
+    }
+    this.#update();
+    this.#autoScroll();
+  };
+
+  #onUp = (e: PointerEvent) => {
+    if (!this.#press || e.pointerId !== this.#press.pointerId) return;
+    this.#finish(this.#dragging);
+  };
+
+  #onCancel = (e: Event) => {
+    if (e instanceof PointerEvent && this.#press && e.pointerId !== this.#press.pointerId) return;
+    this.#finish(false);
+  };
+
+  #onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.#finish(false);
+  };
+
+  #onScroll = () => this.refresh();
+
+  // The click that follows a drag does not press the row it ends on. It is heard on the element
+  // that captured the pointer, which holds the rows, once
+  #eater: { el: EventTarget; timer: ReturnType<typeof setTimeout> } | null = null;
+  #eatClick = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+    this.#stopEating();
+  };
+  #stopEating(): void {
+    if (!this.#eater) return;
+    this.#eater.el.removeEventListener('click', this.#eatClick, true);
+    clearTimeout(this.#eater.timer);
+    this.#eater = null;
+  }
+
+  #begin(press: { id: string; pointerId: number }, e: PointerEvent): boolean {
+    const rows = this.#o.rows();
+    const i = rows.indexOf(press.id);
+    const drag = i < 0 ? undefined : rows.row(i);
+    if (!drag) {
+      this.#finish(false);
+      return false;
+    }
+    this.#drag = drag;
+    this.#dragging = true;
+    this.#captured = this.#o.capture();
+    try {
+      (this.#captured as HTMLElement | null)?.setPointerCapture?.(press.pointerId);
+    } catch {
+      // The pointer is gone already; the window still hears it
+    }
+    this.#scroller = this.#o.scroller();
+    this.#scroller?.addEventListener('scroll', this.#onScroll);
+    window.addEventListener('keydown', this.#onKey, true);
+    window.addEventListener('blur', this.#onCancel);
+    window.getSelection?.()?.removeAllRanges();
+    this.#o.start(press.id, e.clientX, e.clientY);
+    return true;
+  }
+
+  #update(): void {
+    const drag = this.#drag;
+    if (!drag) return;
+    const o = this.#o;
+    const at = o.origin();
+    const target = dropAt(
+      o.rows(),
+      drag,
+      this.#x - at.left,
+      this.#y - at.top,
+      (parentId) => o.allowed(drag.id, parentId),
+      (depth) => o.indent(depth),
+    );
+    this.#target = target;
+    this.#springOn(target);
+    o.move(target, this.#x, this.#y);
+  }
+
+  // A closed container under the pointer opens after a moment
+  #springOn(target: DropTarget | null): void {
+    const row = target?.kind === 'into' ? this.#o.rows().row(target.at) : undefined;
+    const id = row && !row.expanded ? row.id : null;
+    if (this.#spring?.id === id) return;
+    this.#springOff();
+    if (id === null) return;
+    this.#spring = {
+      id,
+      timer: setTimeout(() => {
+        this.#spring = null;
+        if (this.#dragging) this.#o.expand(id);
+      }, SPRING_MS),
+    };
+  }
+
+  #springOff(): void {
+    if (this.#spring) clearTimeout(this.#spring.timer);
+    this.#spring = null;
+  }
+
+  // Near the top or the bottom of the scroller, it scrolls each frame
+  #autoScroll(): void {
+    if (this.#frame || !this.#scroller) return;
+    this.#last = performance.now();
+    this.#dwell = 0;
+    const step = (now: number) => {
+      this.#frame = 0;
+      const el = this.#scroller;
+      if (!this.#dragging || !el) return;
+      const ms = Math.min(now - this.#last, 50);
+      this.#last = now;
+      const box = el.getBoundingClientRect();
+      const top = el === document.scrollingElement ? 0 : box.top;
+      const bottom = el === document.scrollingElement ? window.innerHeight : box.bottom;
+      const by = scrollStep(this.#y, top, bottom, this.#dwell, ms);
+      if (by === 0) return;
+      this.#dwell += ms;
+      const before = el.scrollTop;
+      el.scrollTop = before + by;
+      if (el.scrollTop !== before) this.#update();
+      this.#frame = requestAnimationFrame(step);
+    };
+    this.#frame = requestAnimationFrame(step);
+  }
+
+  #finish(drop: boolean): void {
+    const press = this.#press;
+    const dragged = this.#dragging;
+    const target = this.#target;
+    this.#press = null;
+    this.#dragging = false;
+    this.#drag = null;
+    this.#target = null;
+    this.#springOff();
+    if (this.#frame) cancelAnimationFrame(this.#frame);
+    this.#frame = 0;
+    window.removeEventListener('pointermove', this.#onMove);
+    window.removeEventListener('pointerup', this.#onUp);
+    window.removeEventListener('pointercancel', this.#onCancel);
+    window.removeEventListener('keydown', this.#onKey, true);
+    window.removeEventListener('blur', this.#onCancel);
+    this.#scroller?.removeEventListener('scroll', this.#onScroll);
+    this.#scroller = null;
+    if (press && this.#captured) {
+      try {
+        (this.#captured as HTMLElement).releasePointerCapture?.(press.pointerId);
+      } catch {
+        // Released already
+      }
+    }
+    const captured = this.#captured;
+    this.#captured = null;
+    if (!press || !dragged) return;
+    this.#stopEating();
+    if (captured) {
+      captured.addEventListener('click', this.#eatClick, true);
+      this.#eater = { el: captured, timer: setTimeout(() => this.#stopEating(), 0) };
+    }
+    this.#o.end(press.id, drop ? target : null);
+  }
+}

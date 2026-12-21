@@ -9,8 +9,10 @@ Use it for things that contain other things, such as the contents of a
 document in a [Panel](panel.md). It holds [TreeRow](tree-row.md) and
 [DropLine](drop-line.md) only. Pass `flat` for a list where no row
 opens. To reorder by dragging, put the [sortable](sortable.md) action on
-the elements that hold the rows. Items of one kind that neither nest
-nor move are a [List](list.md).
+the elements that hold the rows, or follow the pointer in the
+application and show the place with a DropLine, as
+[LayerTree](../workbench/layer-tree.md) does with its flat rows. Items of
+one kind that neither nest nor move are a [List](list.md).
 
 ## Props
 
@@ -26,8 +28,9 @@ nor move are a [List](list.md).
 The rows touch; the tree's outline is the edges of its rows, and the
 distance to what is around it belongs to the Stack it is in. The depth
 of a row is its own `depth`, so the elements between the tree and its
-rows may be flat, or nested in groups that are reordered separately; a
-group needs no distance of its own. In a `flat` tree the rows keep no
+rows may be flat, or nested in groups that the sortable action reorders
+separately; a group needs no distance of its own. Flat rows tell their
+place with `aria-posinset` and `aria-setsize`. In a `flat` tree the rows keep no
 room for the chevron, so their text starts where the head of a
 [SectionHeader](section-header.md) does. A row takes its height from its
 content; `rows` raises the least height of every row to the height of a
