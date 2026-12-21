@@ -377,6 +377,15 @@
       const y = getComputedStyle(el).overflowY;
       if (y === 'auto' || y === 'scroll') return el;
     }
+    // The body scrolls on its own only when the root element does not take its overflow
+    const body = document.body;
+    const y = getComputedStyle(body).overflowY;
+    if (
+      getComputedStyle(document.documentElement).overflowY !== 'visible' &&
+      (y === 'auto' || y === 'scroll') &&
+      body.scrollHeight > body.clientHeight
+    )
+      return body;
     return (document.scrollingElement as HTMLElement | null) ?? null;
   }
 
@@ -423,7 +432,8 @@
       copy.setAttribute('aria-hidden', 'true');
       copy.inert = true;
       copy.setAttribute('data-drag-copy', '');
-      copy.style.width = `${box.width}px`;
+      // In CSS px, which a scale or a zoom around the tree does not change
+      copy.style.width = `${el.offsetWidth || box.width}px`;
       copy.style.left = '0px';
       copy.style.top = '0px';
       // The inset of the rows, which the copy, out of their parent, would not have
@@ -458,16 +468,20 @@
       });
     },
   });
-  // Where the copy's box is against its left and top tells where its containing block is: the
-  // window, or an ancestor with a transform, which may move as the list scrolls
+  // Where the copy's box is against its left, top and width tells where its containing block is
+  // and its scale: the window, or an ancestor with a transform or a zoom, which may move as the
+  // list scrolls. The box is at c + k × left
   function placeCopy(x: number, y: number) {
     if (!dragCopy) return;
     const s = dragCopy.el.style;
     const box = dragCopy.el.getBoundingClientRect();
-    const ox = box.left - (Number.parseFloat(s.left) || 0);
-    const oy = box.top - (Number.parseFloat(s.top) || 0);
-    s.left = `${x - dragCopy.dx - ox}px`;
-    s.top = `${y - dragCopy.dy - oy}px`;
+    const width = Number.parseFloat(s.width);
+    const ratio = width > 0 ? box.width / width : 1;
+    const k = ratio > 0 ? ratio : 1;
+    const cx = box.left - k * (Number.parseFloat(s.left) || 0);
+    const cy = box.top - k * (Number.parseFloat(s.top) || 0);
+    s.left = `${(x - dragCopy.dx - cx) / k}px`;
+    s.top = `${(y - dragCopy.dy - cy) / k}px`;
   }
   // The rows change while dragging (a group opened under the pointer): the drop is worked out again
   $effect(() => {

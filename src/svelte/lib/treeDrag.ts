@@ -346,6 +346,9 @@ export class TreeDrag {
   // The menu of the system: a mouse that opens it loses its release; a finger or a pen held still
   // opens it too (a long press), and that is how a drag by the grip often starts, so it is kept shut
   #onMenu = (e: Event) => {
+    // The menu of another pointer is not this press's (a key opens one with the id -1)
+    const id = e instanceof PointerEvent ? e.pointerId : -1;
+    if (id !== -1 && this.#press && id !== this.#press.pointerId) return;
     if (this.#press?.type === 'mouse') this.#finish(false);
     else if (this.#press) e.preventDefault();
   };

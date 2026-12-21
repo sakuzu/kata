@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   type DragRow,
   type DragRows,
@@ -8,6 +8,7 @@ import {
   SCROLL_EDGE,
   scrollStep,
   staysPut,
+  TreeDrag,
 } from '../../src/svelte/lib/treeDrag.js';
 
 // A tree written as lines of "depth id", with + on a container that is open and - on one that is
@@ -265,5 +266,66 @@ describe('scrollStep', () => {
     expect(half).toBeGreaterThan(0);
     expect(half).toBeLessThan(SCROLL_BASE * 16);
     expect(scrollStep(600, 0, 600, 2000, 16)).toBeGreaterThan(scrollStep(600, 0, 600, 1000, 16));
+  });
+});
+
+describe('TreeDrag', () => {
+  it('stops scrolling when the dragged row goes during the scrolling', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    try {
+      let rows = rowsOf(TREE);
+      const scroller = document.createElement('div');
+      scroller.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
+      let top = 0;
+      Object.defineProperty(scroller, 'scrollTop', {
+        get: () => top,
+        set: (v: number) => {
+          top = v;
+        },
+      });
+      const end = vi.fn();
+      const drag = new TreeDrag({
+        pick: () => 'd',
+        rows: () => rows,
+        origin: () => ({ left: 0, top: 0 }),
+        allowed: () => true,
+        indent,
+        scroller: () => scroller,
+        capture: () => null,
+        expand: () => {},
+        start: () => {},
+        move: () => {},
+        end,
+      });
+      const at = (y: number) =>
+        new PointerEvent('pointermove', { pointerId: 1, buttons: 1, clientX: 50, clientY: y });
+      drag.down(
+        new PointerEvent('pointerdown', {
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          button: 0,
+          clientX: 50,
+          clientY: y(5, 0.5),
+        }),
+      );
+      // To the bottom edge: a frame scrolls, and asks for the next one
+      window.dispatchEvent(at(99));
+      expect(drag.active).toBe(true);
+      frames.shift()?.(performance.now() + 16);
+      expect(top).toBeGreaterThan(0);
+      expect(frames).toHaveLength(1);
+      // The dragged row goes: the next frame ends the drag and asks for no more
+      rows = rowsOf(TREE.replace('1 d\n', ''));
+      frames.shift()?.(performance.now() + 32);
+      expect(drag.active).toBe(false);
+      expect(end).toHaveBeenCalledWith('d', null);
+      expect(frames).toHaveLength(0);
+      drag.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
