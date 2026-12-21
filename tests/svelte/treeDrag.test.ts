@@ -234,6 +234,20 @@ describe('dropAt', () => {
     }
   });
 
+  it('puts a row after an open empty container from the line under it, not into it', () => {
+    const rows = rowsOf(`
+0 l1+
+1 g1+
+1 b
+`);
+    // g1 is open and has no children: the line under it is in l1, after g1 (before b)
+    expect(dropAt(rows, row(rows, 'b'), 200, y(1, 0.9), leafRule, indent)).toMatchObject({
+      parentId: 'l1',
+      ref: 'b',
+      side: 'above',
+    });
+  });
+
   it('lands nowhere when no parent may take the row', () => {
     const rows = rowsOf(TREE);
     expect(dropAt(rows, row(rows, 'a'), 200, y(0, 0.1), leafRule, indent)).toBeNull();

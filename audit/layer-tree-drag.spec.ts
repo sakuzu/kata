@@ -66,6 +66,32 @@ test('a mouse reorders the rows of a layer and moves a row into another layer', 
   );
 });
 
+test('held at the bottom edge, the page scrolls to the end of the list and stops there', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 360 });
+  await page.goto('/layer-tree/', { waitUntil: 'networkidle' });
+  const t = tree(page);
+  const from = await rowOf(t, 'oak').boundingBox();
+  if (!from) throw new Error('no box');
+  const end = () =>
+    page.evaluate(() => {
+      const el = document.scrollingElement as HTMLElement;
+      return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+    });
+  const before = await end();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, 355, { steps: 12 });
+  // The copy of the row, below the bottom edge, adds nothing to what the page scrolls
+  await expect.poll(async () => (await end()).top).toBe(before.max);
+  await page.waitForTimeout(800);
+  const held = await end();
+  expect(held.max).toBe(before.max);
+  expect(held.top).toBe(before.max);
+  await page.mouse.up();
+});
+
 test.describe('touch', () => {
   test.use({ hasTouch: true });
 

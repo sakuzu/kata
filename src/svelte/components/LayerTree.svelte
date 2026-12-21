@@ -328,7 +328,9 @@
   let draggingId = $state<string | null>(null);
   let line = $state<{ y: number; depth: number } | null>(null);
   let intoId = $state<string | null>(null);
-  let dragCopy: { el: HTMLElement; dx: number; dy: number } | null = null;
+  // The copy is fixed to the window, out of the scroller's overflow; ox and oy are where its box
+  // starts in the window when left and top are 0 (an ancestor with a transform moves it)
+  let dragCopy: { el: HTMLElement; dx: number; dy: number; ox: number; oy: number } | null = null;
   // The left of the content of a row at depth 0, and the step of a depth, read when a drag starts
   let indentStep = 0;
 
@@ -365,11 +367,11 @@
     if (at < rows.count) return rows.top(at);
     return rows.top(rows.count - 1) + rows.height(rows.count - 1);
   }
-  // The nearest element around the tree that scrolls, for the scrolling near its edges
+  // The nearest element around the tree that may scroll, for the scrolling near its edges
   function scrollParent(): HTMLElement | null {
     for (let el = root?.parentElement; el; el = el.parentElement) {
       const y = getComputedStyle(el).overflowY;
-      if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+      if (y === 'auto' || y === 'scroll') return el;
     }
     return (document.scrollingElement as HTMLElement | null) ?? null;
   }
@@ -405,7 +407,7 @@
       const pad = first ? Number.parseFloat(getComputedStyle(first).paddingLeft) : Number.NaN;
       indentStep = Number.isFinite(pad) && pad > 0 ? pad : 12;
       const el = items()[posOf.get(id) ?? -1];
-      if (!el || !rowsEl) return;
+      if (!el) return;
       const box = el.getBoundingClientRect();
       const copy = el.cloneNode(true) as HTMLElement;
       // A picture of the row: nothing in it is found, focused or read
@@ -418,8 +420,11 @@
       copy.inert = true;
       copy.setAttribute('data-drag-copy', '');
       copy.style.width = `${box.width}px`;
-      rowsEl.appendChild(copy);
-      dragCopy = { el: copy, dx: x - box.left, dy: y - box.top };
+      copy.style.left = '0px';
+      copy.style.top = '0px';
+      root?.appendChild(copy);
+      const zero = copy.getBoundingClientRect();
+      dragCopy = { el: copy, dx: x - box.left, dy: y - box.top, ox: zero.left, oy: zero.top };
       placeCopy(x, y);
     },
     move(target, x, y) {
@@ -448,17 +453,16 @@
     },
   });
   function placeCopy(x: number, y: number) {
-    if (!dragCopy || !rowsEl) return;
-    const box = rowsEl.getBoundingClientRect();
-    dragCopy.el.style.left = `${x - box.left - dragCopy.dx}px`;
-    dragCopy.el.style.top = `${y - box.top - dragCopy.dy}px`;
+    if (!dragCopy) return;
+    dragCopy.el.style.left = `${x - dragCopy.dx - dragCopy.ox}px`;
+    dragCopy.el.style.top = `${y - dragCopy.dy - dragCopy.oy}px`;
   }
   // The rows change while dragging (a group opened under the pointer): the drop is worked out again
   $effect(() => {
     void flat;
     if (drag.active) void tick().then(() => drag.refresh());
   });
-  $effect(() => () => drag.cancel());
+  $effect(() => () => drag.destroy());
 
   function onpointerdown(e: PointerEvent) {
     drag.down(e);
@@ -664,7 +668,7 @@
       grid-column: 3;
     }
   }
-  // The rows hold the line of a drop and the copy of the dragged row, placed over them
+  // The rows hold the line of a drop, placed over them
   .rows {
     position: relative;
   }
@@ -678,9 +682,10 @@
     right: 0;
     pointer-events: none;
   }
-  // The copy of the dragged row, which follows the pointer
-  .rows > :global([data-drag-copy]) {
-    position: absolute;
+  // The copy of the dragged row, which follows the pointer. Fixed to the window, it adds nothing to
+  // what the scroller around the tree scrolls
+  .layer-tree > :global([data-drag-copy]) {
+    position: fixed;
     z-index: z(floating);
     pointer-events: none;
     @include surface(panel);

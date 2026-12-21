@@ -136,14 +136,14 @@ function lineAt(
   const lower = boundary < rows.count ? rows.row(boundary) : undefined;
   const depthOf = (id: string | null) => (id === null ? -1 : (rowOf(rows, id)?.depth ?? -1));
 
-  // The parents the line may mean: the parent of the row below, the row above when it is an open
-  // container, and the containers around the row above out to the root
+  // The parents the line may mean: the parent of the row below (the row above, when it is an open
+  // container and the row below is its child), and the containers around the row above out to the
+  // root
   const ids: (string | null)[] = [];
   const add = (id: string | null) => {
     if (!ids.includes(id)) ids.push(id);
   };
   if (lower) add(lower.parentId);
-  if (upper?.expandable && upper.expanded) add(upper.id);
   for (let p = upper; p; p = p.parentId === null ? undefined : rowOf(rows, p.parentId)) {
     add(p.parentId);
   }
@@ -247,7 +247,7 @@ export interface TreeDragOptions {
 
 /**
  * Follows the pointer from a press on a row to a drop. Give it the presses on the rows (down);
- * it listens to the window itself until the drag ends.
+ * it listens to the window itself until the press ends. Call destroy when the tree goes.
  */
 export class TreeDrag {
   #o: TreeDragOptions;
@@ -262,6 +262,7 @@ export class TreeDrag {
   #last = 0;
   #dwell = 0;
   #scroller: HTMLElement | null = null;
+  #scrollTarget: EventTarget | null = null;
   #captured: Element | null = null;
 
   constructor(options: TreeDragOptions) {
@@ -278,6 +279,7 @@ export class TreeDrag {
     if (this.#press || e.button !== 0 || !e.isPrimary) return;
     const id = this.#o.pick(e);
     if (id === null) return;
+    this.#forgetRelease();
     this.#press = {
       id,
       pointerId: e.pointerId,
@@ -288,11 +290,23 @@ export class TreeDrag {
     window.addEventListener('pointermove', this.#onMove);
     window.addEventListener('pointerup', this.#onUp);
     window.addEventListener('pointercancel', this.#onCancel);
+    // A press whose release is lost (a menu of the system opened, the window went) is forgotten
+    window.addEventListener('contextmenu', this.#onCancel);
+    window.addEventListener('blur', this.#onCancel);
+    // No text is selected while pressing and dragging
+    window.addEventListener('selectstart', this.#noSelect, true);
   }
 
   /** Ends a drag without a drop, and forgets a press */
   cancel(): void {
     this.#finish(false);
+  }
+
+  /** Ends everything, for good: the tree goes */
+  destroy(): void {
+    this.#finish(false);
+    this.#forgetRelease();
+    this.#stopEating();
   }
 
   /** Works out the drop again at the last pointer position (the rows changed or scrolled) */
@@ -303,6 +317,11 @@ export class TreeDrag {
   #onMove = (e: PointerEvent) => {
     const press = this.#press;
     if (!press || e.pointerId !== press.pointerId) return;
+    // A mouse that moves with its button up has lost its release
+    if (press.type === 'mouse' && (e.buttons & 1) === 0) {
+      this.#finish(false);
+      return;
+    }
     this.#x = e.clientX;
     this.#y = e.clientY;
     if (!this.#dragging) {
@@ -316,7 +335,7 @@ export class TreeDrag {
 
   #onUp = (e: PointerEvent) => {
     if (!this.#press || e.pointerId !== this.#press.pointerId) return;
-    this.#finish(this.#dragging);
+    this.#finish(this.#dragging, true);
   };
 
   #onCancel = (e: Event) => {
@@ -333,20 +352,44 @@ export class TreeDrag {
 
   #onScroll = () => this.refresh();
 
-  // The click that follows a drag does not press the row it ends on. It is heard on the element
-  // that captured the pointer, which holds the rows, once
+  #noSelect = (e: Event) => e.preventDefault();
+
+  // The click that follows a drag does not press the row it ends on. It is heard, once, on the
+  // element that captures the pointer, which holds the rows: right after the release, or, when the
+  // drag stopped with the button still down (Escape, the window went), after the release that
+  // comes later
   #eater: { el: EventTarget; timer: ReturnType<typeof setTimeout> } | null = null;
+  #release: { el: EventTarget; pointerId: number } | null = null;
   #eatClick = (e: Event) => {
     e.stopPropagation();
     e.preventDefault();
     this.#stopEating();
   };
+  #eatNextClick(el: EventTarget): void {
+    this.#stopEating();
+    el.addEventListener('click', this.#eatClick, true);
+    this.#eater = { el, timer: setTimeout(() => this.#stopEating(), 0) };
+  }
   #stopEating(): void {
     if (!this.#eater) return;
     this.#eater.el.removeEventListener('click', this.#eatClick, true);
     clearTimeout(this.#eater.timer);
     this.#eater = null;
   }
+  #onLateUp = (e: PointerEvent) => {
+    const wait = this.#release;
+    if (!wait || e.pointerId !== wait.pointerId) return;
+    this.#forgetRelease();
+    this.#eatNextClick(wait.el);
+  };
+  #forgetRelease(): void {
+    if (!this.#release) return;
+    this.#release = null;
+    window.removeEventListener('pointerup', this.#onLateUp, true);
+    window.removeEventListener('pointerdown', this.#onLateDown, true);
+  }
+  // A new press before that release: the release was lost, and the next click is the new press's
+  #onLateDown = () => this.#forgetRelease();
 
   #begin(press: { id: string; pointerId: number }, e: PointerEvent): boolean {
     const rows = this.#o.rows();
@@ -365,21 +408,32 @@ export class TreeDrag {
       // The pointer is gone already; the window still hears it
     }
     this.#scroller = this.#o.scroller();
-    this.#scroller?.addEventListener('scroll', this.#onScroll);
+    // The page's own scrolling is told to the window, not to the root element
+    this.#scrollTarget =
+      this.#scroller && this.#scroller === document.scrollingElement ? window : this.#scroller;
+    this.#scrollTarget?.addEventListener('scroll', this.#onScroll);
     window.addEventListener('keydown', this.#onKey, true);
-    window.addEventListener('blur', this.#onCancel);
     window.getSelection?.()?.removeAllRanges();
     this.#o.start(press.id, e.clientX, e.clientY);
     return true;
   }
 
   #update(): void {
-    const drag = this.#drag;
-    if (!drag) return;
+    const old = this.#drag;
+    if (!old) return;
     const o = this.#o;
+    const rows = o.rows();
+    // The dragged row as it is now: rows may have come or gone before it
+    const now = rows.indexOf(old.id);
+    const drag = now < 0 ? undefined : rows.row(now);
+    if (!drag) {
+      this.#finish(false);
+      return;
+    }
+    this.#drag = drag;
     const at = o.origin();
     const target = dropAt(
-      o.rows(),
+      rows,
       drag,
       this.#x - at.left,
       this.#y - at.top,
@@ -387,13 +441,13 @@ export class TreeDrag {
       (depth) => o.indent(depth),
     );
     this.#target = target;
-    this.#springOn(target);
+    this.#springOn(target, rows);
     o.move(target, this.#x, this.#y);
   }
 
   // A closed container under the pointer opens after a moment
-  #springOn(target: DropTarget | null): void {
-    const row = target?.kind === 'into' ? this.#o.rows().row(target.at) : undefined;
+  #springOn(target: DropTarget | null, rows: DragRows): void {
+    const row = target?.kind === 'into' ? rows.row(target.at) : undefined;
     const id = row && !row.expanded ? row.id : null;
     if (this.#spring?.id === id) return;
     this.#springOff();
@@ -421,23 +475,26 @@ export class TreeDrag {
       this.#frame = 0;
       const el = this.#scroller;
       if (!this.#dragging || !el) return;
-      const ms = Math.min(now - this.#last, 50);
+      // The time of a frame may come before the time the pointer moved
+      const ms = Math.max(0, Math.min(now - this.#last, 50));
       this.#last = now;
+      const page = el === document.scrollingElement;
       const box = el.getBoundingClientRect();
-      const top = el === document.scrollingElement ? 0 : box.top;
-      const bottom = el === document.scrollingElement ? window.innerHeight : box.bottom;
-      const by = scrollStep(this.#y, top, bottom, this.#dwell, ms);
-      if (by === 0) return;
+      const top = page ? 0 : box.top;
+      const bottom = page ? window.innerHeight : box.bottom;
+      // Away from the edges the scrolling stops; a frame of no time moves nothing but goes on
+      const speed = scrollStep(this.#y, top, bottom, this.#dwell, 1);
+      if (speed === 0) return;
       this.#dwell += ms;
       const before = el.scrollTop;
-      el.scrollTop = before + by;
+      el.scrollTop = before + speed * ms;
       if (el.scrollTop !== before) this.#update();
       this.#frame = requestAnimationFrame(step);
     };
     this.#frame = requestAnimationFrame(step);
   }
 
-  #finish(drop: boolean): void {
+  #finish(drop: boolean, released = false): void {
     const press = this.#press;
     const dragged = this.#dragging;
     const target = this.#target;
@@ -451,9 +508,12 @@ export class TreeDrag {
     window.removeEventListener('pointermove', this.#onMove);
     window.removeEventListener('pointerup', this.#onUp);
     window.removeEventListener('pointercancel', this.#onCancel);
-    window.removeEventListener('keydown', this.#onKey, true);
+    window.removeEventListener('contextmenu', this.#onCancel);
     window.removeEventListener('blur', this.#onCancel);
-    this.#scroller?.removeEventListener('scroll', this.#onScroll);
+    window.removeEventListener('selectstart', this.#noSelect, true);
+    window.removeEventListener('keydown', this.#onKey, true);
+    this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
+    this.#scrollTarget = null;
     this.#scroller = null;
     if (press && this.#captured) {
       try {
@@ -465,10 +525,14 @@ export class TreeDrag {
     const captured = this.#captured;
     this.#captured = null;
     if (!press || !dragged) return;
-    this.#stopEating();
     if (captured) {
-      captured.addEventListener('click', this.#eatClick, true);
-      this.#eater = { el: captured, timer: setTimeout(() => this.#stopEating(), 0) };
+      if (released) this.#eatNextClick(captured);
+      else {
+        this.#forgetRelease();
+        this.#release = { el: captured, pointerId: press.pointerId };
+        window.addEventListener('pointerup', this.#onLateUp, true);
+        window.addEventListener('pointerdown', this.#onLateDown, true);
+      }
     }
     this.#o.end(press.id, drop ? target : null);
   }

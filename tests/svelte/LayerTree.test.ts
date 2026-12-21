@@ -82,6 +82,7 @@ const init = (x: number, y: number, { type = 'mouse', id = 1 }: Pointer = {}) =>
   pointerType: type,
   isPrimary: true,
   button: 0,
+  buttons: 1,
   clientX: x,
   clientY: y,
 });
@@ -526,6 +527,96 @@ describe('LayerTree', () => {
     await press(grip('c'), 4, 200, yOf(2, 0.1));
     await release(200, yOf(2, 0.1));
     expect(onmove).toHaveBeenCalledTimes(3);
+  });
+
+  it('forgets a press whose release was lost, and lets the next press drag', async () => {
+    layOut();
+    const onmove = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove,
+    });
+    // The menu of the system took the release: the mouse moves with its button up
+    await fireEvent.pointerDown(row(container, 'c'), init(100, yOf(4, 0.5)));
+    await fireEvent.pointerMove(window, { ...init(200, yOf(2, 0.1)), buttons: 0 });
+    expect(container.querySelector('[data-drag-copy]')).toBeNull();
+    await release(200, yOf(2, 0.1));
+    expect(onmove).not.toHaveBeenCalled();
+    // A press that the window lost while it was down is forgotten too
+    await fireEvent.pointerDown(row(container, 'c'), init(100, yOf(4, 0.5)));
+    await fireEvent.blur(window);
+    await fireEvent.pointerMove(window, init(200, yOf(2, 0.1)));
+    expect(container.querySelector('[data-drag-copy]')).toBeNull();
+    // The next press drags
+    await dragTo(container, 'b', 3, 200, yOf(2, 0.1));
+    expect(onmove).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('selects nothing with the release of a drag stopped by Escape', async () => {
+    layOut();
+    const onselect = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onselect,
+      onmove: () => {},
+    });
+    await press(row(container, 'c'), 4, 200, yOf(2, 0.1));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    // Later, back over the row, the button comes up: that click is not a press of the row
+    await new Promise((r) => setTimeout(r, 10));
+    await release(100, yOf(4, 0.5));
+    await fireEvent.click(row(container, 'c'));
+    expect(onselect).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 0));
+    await fireEvent.click(row(container, 'c'));
+    expect(onselect).toHaveBeenCalledOnce();
+  });
+
+  it('counts the place of the dragged row as it is now, after a row before it went', async () => {
+    layOut();
+    const onmove = vi.fn();
+    const props = { nodes: sample(), label: 'Layers', expanded: open, onmove };
+    const { container, rerender } = render(LayerTree, props);
+    await press(row(container, 'c'), 4, 200, yOf(4, 0.5));
+    // Someone removes b: c is now the second of its siblings
+    const nodes = sample();
+    nodes[0].children?.splice(1, 1);
+    await rerender({ ...props, nodes });
+    await settle();
+    // The rows: l1 0, g1 1, a 2, c 3, l2 4. The top of l2, in l1: right after c, where it is
+    await fireEvent.pointerMove(window, init(30, yOf(4, 0.1)));
+    await release(30, yOf(4, 0.1));
+    expect(onmove).not.toHaveBeenCalled();
+    // a, from g1 onto the same line: after c, in l1
+    await dragTo(container, 'a', 2, 30, yOf(4, 0.1));
+    expect(onmove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'a', parentId: 'l1', index: 2, ref: 'c', side: 'below' }),
+    );
+  });
+
+  it('selects no text while a row is pressed, and fixes the copy to the window', async () => {
+    layOut();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove: () => {},
+    });
+    await fireEvent.pointerDown(row(container, 'c'), init(100, yOf(4, 0.5)));
+    const select = new Event('selectstart', { bubbles: true, cancelable: true });
+    row(container, 'b').dispatchEvent(select);
+    expect(select.defaultPrevented).toBe(true);
+    await fireEvent.pointerMove(window, init(200, yOf(2, 0.1)));
+    const copy = container.querySelector<HTMLElement>('[data-drag-copy]');
+    expect(copy && getComputedStyle(copy).position).toBe('fixed');
+    await release(200, yOf(2, 0.1));
+    const after = new Event('selectstart', { bubbles: true, cancelable: true });
+    row(container, 'b').dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
   });
 
   it('lays the rows flat, with their level, their place and the number of their siblings', () => {
