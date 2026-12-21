@@ -619,6 +619,34 @@ describe('LayerTree', () => {
     expect(after.defaultPrevented).toBe(false);
   });
 
+  it('keeps the menu of a long press shut on the grip, and forgets a mouse press at the menu', async () => {
+    layOut();
+    const onmove = vi.fn();
+    const { container } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onmove,
+    });
+    const grip = row(container, 'c').querySelector('[data-grip]') as Element;
+    const touch = { type: 'touch' as const };
+    await fireEvent.pointerDown(grip, init(100, yOf(4, 0.5), touch));
+    // A finger held still opens the menu of the system: it stays shut, and the drag goes on
+    const menu = new Event('contextmenu', { bubbles: true, cancelable: true });
+    grip.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    await fireEvent.pointerMove(window, init(200, yOf(2, 0.1), touch));
+    await release(200, yOf(2, 0.1), touch);
+    expect(onmove).toHaveBeenCalledOnce();
+    // A mouse whose menu opens loses its release: the press is forgotten
+    await fireEvent.pointerDown(row(container, 'b'), init(100, yOf(3, 0.5)));
+    const mouseMenu = new Event('contextmenu', { bubbles: true, cancelable: true });
+    row(container, 'b').dispatchEvent(mouseMenu);
+    expect(mouseMenu.defaultPrevented).toBe(false);
+    await fireEvent.pointerMove(window, init(200, yOf(0, 0.1)));
+    expect(container.querySelector('[data-drag-copy]')).toBeNull();
+  });
+
   it('lays the rows flat, with their level, their place and the number of their siblings', () => {
     const { container } = render(LayerTree, { nodes: sample(), label: 'Layers', expanded: open });
     expect(container.querySelector('[role="group"]')).toBeNull();

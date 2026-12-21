@@ -291,7 +291,7 @@ export class TreeDrag {
     window.addEventListener('pointerup', this.#onUp);
     window.addEventListener('pointercancel', this.#onCancel);
     // A press whose release is lost (a menu of the system opened, the window went) is forgotten
-    window.addEventListener('contextmenu', this.#onCancel);
+    window.addEventListener('contextmenu', this.#onMenu);
     window.addEventListener('blur', this.#onCancel);
     // No text is selected while pressing and dragging
     window.addEventListener('selectstart', this.#noSelect, true);
@@ -341,6 +341,13 @@ export class TreeDrag {
   #onCancel = (e: Event) => {
     if (e instanceof PointerEvent && this.#press && e.pointerId !== this.#press.pointerId) return;
     this.#finish(false);
+  };
+
+  // The menu of the system: a mouse that opens it loses its release; a finger or a pen held still
+  // opens it too (a long press), and that is how a drag by the grip often starts, so it is kept shut
+  #onMenu = (e: Event) => {
+    if (this.#press?.type === 'mouse') this.#finish(false);
+    else if (this.#press) e.preventDefault();
   };
 
   #onKey = (e: KeyboardEvent) => {
@@ -489,6 +496,8 @@ export class TreeDrag {
       const before = el.scrollTop;
       el.scrollTop = before + speed * ms;
       if (el.scrollTop !== before) this.#update();
+      // The update may have ended the drag (the dragged row went)
+      if (!this.#dragging) return;
       this.#frame = requestAnimationFrame(step);
     };
     this.#frame = requestAnimationFrame(step);
@@ -508,7 +517,7 @@ export class TreeDrag {
     window.removeEventListener('pointermove', this.#onMove);
     window.removeEventListener('pointerup', this.#onUp);
     window.removeEventListener('pointercancel', this.#onCancel);
-    window.removeEventListener('contextmenu', this.#onCancel);
+    window.removeEventListener('contextmenu', this.#onMenu);
     window.removeEventListener('blur', this.#onCancel);
     window.removeEventListener('selectstart', this.#noSelect, true);
     window.removeEventListener('keydown', this.#onKey, true);

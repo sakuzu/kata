@@ -328,9 +328,8 @@
   let draggingId = $state<string | null>(null);
   let line = $state<{ y: number; depth: number } | null>(null);
   let intoId = $state<string | null>(null);
-  // The copy is fixed to the window, out of the scroller's overflow; ox and oy are where its box
-  // starts in the window when left and top are 0 (an ancestor with a transform moves it)
-  let dragCopy: { el: HTMLElement; dx: number; dy: number; ox: number; oy: number } | null = null;
+  // The copy is fixed to the window, out of the scroller's overflow. Where it is grabbed (dx, dy)
+  let dragCopy: { el: HTMLElement; dx: number; dy: number } | null = null;
   // The left of the content of a row at depth 0, and the step of a depth, read when a drag starts
   let indentStep = 0;
 
@@ -367,9 +366,14 @@
     if (at < rows.count) return rows.top(at);
     return rows.top(rows.count - 1) + rows.height(rows.count - 1);
   }
-  // The nearest element around the tree that may scroll, for the scrolling near its edges
+  // The nearest element around the tree that may scroll, for the scrolling near its edges; the
+  // page's own scrolling above the body (a body with overflow-x hidden says auto, and does not)
   function scrollParent(): HTMLElement | null {
-    for (let el = root?.parentElement; el; el = el.parentElement) {
+    for (
+      let el = root?.parentElement;
+      el && el !== document.body && el !== document.documentElement;
+      el = el.parentElement
+    ) {
       const y = getComputedStyle(el).overflowY;
       if (y === 'auto' || y === 'scroll') return el;
     }
@@ -422,9 +426,11 @@
       copy.style.width = `${box.width}px`;
       copy.style.left = '0px';
       copy.style.top = '0px';
+      // The inset of the rows, which the copy, out of their parent, would not have
+      const inset = el.parentElement ? getComputedStyle(el.parentElement) : undefined;
+      copy.style.setProperty('--kata-inset', inset?.getPropertyValue('--kata-inset') || null);
       root?.appendChild(copy);
-      const zero = copy.getBoundingClientRect();
-      dragCopy = { el: copy, dx: x - box.left, dy: y - box.top, ox: zero.left, oy: zero.top };
+      dragCopy = { el: copy, dx: x - box.left, dy: y - box.top };
       placeCopy(x, y);
     },
     move(target, x, y) {
@@ -452,10 +458,16 @@
       });
     },
   });
+  // Where the copy's box is against its left and top tells where its containing block is: the
+  // window, or an ancestor with a transform, which may move as the list scrolls
   function placeCopy(x: number, y: number) {
     if (!dragCopy) return;
-    dragCopy.el.style.left = `${x - dragCopy.dx - dragCopy.ox}px`;
-    dragCopy.el.style.top = `${y - dragCopy.dy - dragCopy.oy}px`;
+    const s = dragCopy.el.style;
+    const box = dragCopy.el.getBoundingClientRect();
+    const ox = box.left - (Number.parseFloat(s.left) || 0);
+    const oy = box.top - (Number.parseFloat(s.top) || 0);
+    s.left = `${x - dragCopy.dx - ox}px`;
+    s.top = `${y - dragCopy.dy - oy}px`;
   }
   // The rows change while dragging (a group opened under the pointer): the drop is worked out again
   $effect(() => {
