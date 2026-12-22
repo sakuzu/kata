@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { TreeRowData, TreeSource } from '../../src/svelte/lib/treeRows.js';
 import {
   type DrawnRow,
@@ -9,6 +9,7 @@ import {
   ROWS_UNSEEN,
   RowHeights,
   rangeOf,
+  readView,
 } from '../../src/svelte/lib/virtualRows.js';
 
 // A source of rows given by their ids; "parent/id" puts a row under a parent
@@ -130,6 +131,20 @@ describe('RowHeights', () => {
     expect(h.now).toEqual({ normal: 36, others: new Map() });
   });
 
+  it('finds a new normal height that came while only taller rows were drawn', () => {
+    const h = new RowHeights();
+    const see = (name: string, n: number, height: number) => {
+      for (let i = 0; i < n; i++) {
+        h.measure([[`${name}${i}`, height]]);
+        h.leave(`${name}${i}`);
+      }
+    };
+    see('a', 5000, 28);
+    expect(h.now.normal).toBe(28);
+    see('b', 400, 36);
+    expect(h.now).toEqual({ normal: 36, others: new Map() });
+  });
+
   it('leaves a row without a height out', () => {
     const h = new RowHeights();
     expect(h.measure([['a', 0]])).toBe(false);
@@ -173,7 +188,48 @@ describe('keepPlace', () => {
     expect(keep(['l/n', ...ids], -30)).toBeNull();
   });
 
+  it('stays when that row was moved in its parent, and follows it past rows that came in', () => {
+    const rest = ids.filter((s) => s !== 'l/r10');
+    const put = (at: number) => rest.toSpliced(at, 0, 'l/r10');
+    for (const at of [0, 5, 11, 15, 49]) expect(keep(put(at), 205)).toBeNull();
+    // Another row moved over it
+    expect(keep(ids.filter((s) => s !== 'l/r30').toSpliced(2, 0, 'l/r30'), 205)).toBe(225);
+    // A row right after it, and one right before it
+    expect(keep(ids.toSpliced(11, 0, 'l/n'), 205)).toBe(205);
+    expect(keep(ids.toSpliced(10, 0, 'l/n'), 205)).toBe(225);
+  });
+
   it('keeps what comes after the list when the list is above the visible part', () => {
     expect(keep(['l/n1', 'l/n2', ...ids], 1100)).toBe(1140);
+  });
+});
+
+describe('readView', () => {
+  afterEach(() => Reflect.deleteProperty(document, 'scrollingElement'));
+  const put = (el: HTMLElement, box: DOMRect, clientHeight: number, clientTop = 0) => {
+    el.getBoundingClientRect = () => box;
+    Object.defineProperties(el, {
+      clientHeight: { value: clientHeight },
+      clientTop: { value: clientTop },
+    });
+    return el;
+  };
+
+  it('tells where the scroller is in the px of the rows, also when all is scaled', () => {
+    const rows = document.createElement('div');
+    rows.style.height = '1000px';
+    // At half its size: 1px of border, and 100px of the rows above the visible part
+    put(rows, new DOMRect(0, 0.5, 100, 500), 1000);
+    const scroller = put(document.createElement('div'), new DOMRect(0, 50, 100, 100), 198, 1);
+    expect(readView(scroller, rows)).toEqual({ top: 100, height: 198, scale: 0.5 });
+  });
+
+  it('takes the window for the page', () => {
+    const rows = put(document.createElement('div'), new DOMRect(0, -300, 100, 1000), 1000);
+    rows.style.height = '1000px';
+    const page = put(document.createElement('div'), new DOMRect(0, -400, 100, 2000), 700);
+    // jsdom has no scrollingElement
+    Object.defineProperty(document, 'scrollingElement', { value: page, configurable: true });
+    expect(readView(page, rows)).toEqual({ top: 300, height: 700, scale: 1 });
   });
 });

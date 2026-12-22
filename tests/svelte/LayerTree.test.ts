@@ -1034,6 +1034,7 @@ describe('LayerTree with a source', () => {
     return { ...out, scroller, scroll, resize, give };
   }
 
+  afterEach(() => Reflect.deleteProperty(document, 'scrollingElement'));
   beforeEach(() => {
     dom.height = 280;
     dom.heights.clear();
@@ -1251,5 +1252,114 @@ describe('LayerTree with a source', () => {
     });
     await settle();
     expect(drawn(container)).not.toContain('r1');
+  });
+
+  it('keeps the scroller where it is when the row at its top is moved in its layer', async () => {
+    const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)));
+    await settle();
+    await scroll(28 * 100);
+    const rest = ids(1000).filter((id) => id !== 'r100');
+    await give(sourceOf([...rest, 'r100']));
+    expect(scroller.scrollTop).toBe(28 * 100);
+    expect(drawn(container)).not.toContain('r100');
+  });
+
+  it('gives the focus back to a row that a new source moved', async () => {
+    const { container, give } = mount(sourceOf(ids(1000)));
+    await settle();
+    row(container, 'r3').focus();
+    await give(sourceOf([...ids(1000).filter((id) => id !== 'r3'), 'r3']));
+    expect(document.activeElement).toBe(row(container, 'r3'));
+    expect(topOf(container, 'r3')).toBe(`${28 * 1000}px`);
+  });
+
+  it('takes no other row for one the source has moved but not told of', async () => {
+    const onrename = vi.fn();
+    const live = ids(1000);
+    const source = sourceOf(live);
+    const { container, scroll, queryByRole } = mount(source, { onrename });
+    await settle();
+    row(container, 'r3').focus();
+    // rows() reads what is there now; indexOf still tells the old places
+    live.shift();
+    await fireEvent.keyDown(row(container, 'r3'), { key: 'F2' });
+    await settle();
+    expect(queryByRole('textbox')).toBeNull();
+    await scroll(28 * 500);
+    expect(drawn(container)[0]).toBe('r491');
+  });
+
+  it('draws only the rows in sight of nodes too, with a scroller', async () => {
+    const scroller = document.createElement('div');
+    document.body.appendChild(scroller);
+    const onselect = vi.fn();
+    const { container } = render(LayerTree, {
+      target: scroller,
+      props: { nodes: ids(1000).map((id) => leaf(id)), label: 'Layers', scroller, onselect },
+    });
+    await settle();
+    expect(drawn(container)).toEqual(ids(21));
+    await fireEvent.click(row(container, 'r2'));
+    scroller.scrollTop = 28 * 500;
+    await fireEvent.scroll(scroller);
+    await frame();
+    // A range from a row that is not in the DOM
+    await fireEvent.click(row(container, 'r501'), { shiftKey: true });
+    expect(onselect.mock.lastCall?.[0]).toHaveLength(500);
+  });
+
+  it('draws more rows when the scroller grows, and watches what is around the rows', async () => {
+    const { container, scroller, resize } = mount(sourceOf(ids(1000)));
+    await settle();
+    const watcher = () => dom.watchers.find((w) => w.els.has(scroller));
+    expect(watcher()?.els.has(container.querySelector('[role="tree"]') as Element)).toBe(true);
+    // The head of the tree, above the rows
+    expect([...(watcher()?.els ?? [])].some((e) => e.textContent?.trim() === 'Layers')).toBe(true);
+    dom.height = 560;
+    watcher()?.changed([scroller]);
+    await frame();
+    expect(drawn(container)).toHaveLength(31);
+    // Watched again after a row changed its height
+    await resize('r2', 60);
+    expect(watcher()).toBeUndefined();
+    await frame();
+    expect(watcher()).toBeDefined();
+  });
+
+  it('lets the scroller go when it is taken away and when the tree goes', async () => {
+    const { container, scroller, rerender, unmount } = mount(sourceOf(ids(100)));
+    await settle();
+    await frame();
+    const anchor = () => (scroller.style as { overflowAnchor?: string }).overflowAnchor;
+    expect(anchor()).toBe('none');
+    await rerender({ scroller: undefined });
+    await settle();
+    expect(drawn(container)).toHaveLength(101);
+    expect(anchor()).not.toBe('none');
+    await rerender({ scroller });
+    await settle();
+    await frame();
+    expect(drawn(container)).toHaveLength(21);
+    const off = vi.spyOn(scroller, 'removeEventListener');
+    unmount();
+    expect(off).toHaveBeenCalledWith('scroll', expect.any(Function));
+    expect(dom.watchers.flatMap((w) => [...w.els])).toEqual([]);
+  });
+
+  it('hears the scrolling of the page from the window', async () => {
+    const page = document.createElement('div');
+    document.body.appendChild(page);
+    // jsdom has no scrollingElement
+    Object.defineProperty(document, 'scrollingElement', { value: page, configurable: true });
+    const { container } = render(LayerTree, {
+      target: page,
+      props: { source: sourceOf(ids(1000)), label: 'Layers', scroller: page },
+    });
+    await settle();
+    await frame();
+    page.scrollTop = 28 * 500;
+    await fireEvent.scroll(window);
+    await frame();
+    expect(drawn(container)[0]).toBe('r490');
   });
 });

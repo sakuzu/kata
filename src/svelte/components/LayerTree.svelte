@@ -183,7 +183,12 @@
   const src = $derived(source ?? sourceOfNodes(nodes ?? [], openSet, () => selSet));
   const rowAt = (i: number): TreeRowData | undefined =>
     i < 0 || i >= src.count ? undefined : src.rows(i, i + 1)[0];
-  const at = (id: string) => rowAt(src.indexOf(id));
+  // The row of an id; undefined when the source gives another one in its place, for a change it has
+  // not told of yet
+  const at = (id: string) => {
+    const row = rowAt(src.indexOf(id));
+    return row?.id === id ? row : undefined;
+  };
   const hasEnd = $derived(!!(onvisible || onlock || actions));
 
   let root = $state<HTMLElement>();
@@ -218,12 +223,10 @@
     const ids = new Set(out.map((d) => d.id));
     for (const id of [focusId, renaming, draggingId]) {
       if (id === null || ids.has(id)) continue;
-      const i = src.indexOf(id);
-      const row = rowAt(i);
-      // Not a row that the source gives in the place of a change it has not told of yet
-      if (row?.id !== id) continue;
+      const row = at(id);
+      if (!row) continue;
       ids.add(id);
-      out.push({ at: i, id, parentId: row.parentId, row });
+      out.push({ at: src.indexOf(id), id, parentId: row.parentId, row });
     }
     // In their order, so that the element of a row with the focus is not moved by scrolling
     return out.sort((a, b) => a.at - b.at);
@@ -240,6 +243,20 @@
     viewTop = view.top;
     viewHeight = view.height;
   }
+
+  // A row with the focus that a new source moves loses it, as its element is moved: it gets it back
+  let held: HTMLElement | null = null;
+  $effect.pre(() => {
+    void src;
+    const el = document.activeElement;
+    held = el instanceof HTMLElement && untrack(() => rowsEl)?.contains(el) ? el : null;
+  });
+  $effect(() => {
+    void drawn;
+    if (held?.isConnected && document.activeElement === document.body)
+      held.focus({ preventScroll: true });
+    held = null;
+  });
 
   // Before a new layout is drawn: where to scroll so that what is seen stays, and the rows there
   $effect.pre(() => {
@@ -306,13 +323,17 @@
       look();
     });
   }
-  // The scroller, and what is between it and the rows: it grows when what is above the rows does
+  // The scroller, what is between it and the rows, and what is above the rows in each of them now:
+  // a change of their sizes may move the rows in the scroller
   function watchAround() {
     around = false;
     if (!scroller) return;
     viewSizes.observe(scroller);
-    for (let el = rowsEl?.parentElement; el && el !== scroller; el = el.parentElement)
-      viewSizes.observe(el);
+    for (let el: Element | null | undefined = rowsEl; el && el !== scroller; el = el.parentElement) {
+      if (el !== rowsEl) viewSizes.observe(el);
+      for (let up = el.previousElementSibling; up; up = up.previousElementSibling)
+        viewSizes.observe(up);
+    }
   }
   function seat(el: HTMLElement, id: string) {
     els.set(id, el);
@@ -471,7 +492,7 @@
     if (!target.matches('[role="treeitem"] > [data-role="list-item"]')) return;
     const id = target.parentElement?.getAttribute('data-node');
     const i = id ? src.indexOf(id) : -1;
-    const row = rowAt(i);
+    const row = id ? at(id) : undefined;
     if (!row || e.defaultPrevented) return;
     const to = (next: number) => {
       e.preventDefault();
@@ -632,8 +653,10 @@
       draggingId = null;
       line = null;
       intoId = null;
+      if (!target || src.indexOf(id) < 0) return;
+      // Without the row (the source is about to change), the target stands as it was worked out
       const from = at(id);
-      if (!target || !from || staysPut(from, target) || !allowed(id, target.parentId)) return;
+      if (from && (staysPut(from, target) || !allowed(id, target.parentId))) return;
       onmove?.({
         id,
         parentId: target.parentId,

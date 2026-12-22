@@ -15,6 +15,8 @@ import type { TreeSource } from './treeRows.js';
 export const OVERSCAN = 10;
 /** How many rows are taken as visible while the scroller has no height (before it is laid out) */
 export const ROWS_UNSEEN = 50;
+/** How many measures are counted before the older ones count half */
+const COUNTED = 256;
 /** The height of a row before one was measured */
 const FIRST_GUESS = 28;
 
@@ -91,7 +93,7 @@ export function rangeOf(layout: RowLayout, top: number, height: number): [number
 
 /**
  * The heights of the rows as they are measured. The normal height is the one most of the rows drawn
- * so far had. When every row of the normal height gets another one (a new text size), what was
+ * had, of those drawn lately. When every row of the normal height gets another one (a new text size), what was
  * counted is of no use, and the rows drawn now are counted alone.
  */
 export class RowHeights {
@@ -130,6 +132,14 @@ export class RowHeights {
       this.#counts.clear();
       for (const h of this.#drawn.values()) this.#counts.set(h, (this.#counts.get(h) ?? 0) + 1);
     }
+    // The older measures weigh less and less, so that a new normal height wins soon
+    let sum = 0;
+    for (const n of this.#counts.values()) sum += n;
+    if (sum > COUNTED)
+      for (const [height, n] of this.#counts) {
+        if (n > 1) this.#counts.set(height, n >> 1);
+        else this.#counts.delete(height);
+      }
     let most = this.#counts.get(this.#normal) ?? 0;
     for (const [height, n] of this.#counts) {
       if (n > most) {
@@ -156,12 +166,23 @@ export interface DrawnRow {
   parentId: string | null;
 }
 
+// The length of the longest run of growing numbers, not counting the ones between them
+function longestRun(list: readonly number[]): number {
+  // The least number that ends a run of each length
+  const ends: number[] = [];
+  for (const n of list) {
+    const at = ends.findIndex((e) => e >= n);
+    ends[at < 0 ? ends.length : at] = n;
+  }
+  return ends.length;
+}
+
 /**
  * Where the visible part starts in the new layout so that what is seen stays in its place, or null
  * when the scroller stays as it is. top is where it starts in the old one.
  *
- * It follows the row at the top of the visible part. It stays when that row is gone or has another
- * parent (someone moved it), and when the front of the list is in sight, so that what comes in at
+ * It follows the row at the top of the visible part. It stays when that row is gone or was moved (it
+ * has another parent, or it left its place among the rows around it), and when the front of the list is in sight, so that what comes in at
  * the front is seen.
  */
 export function keepPlace(
@@ -180,6 +201,11 @@ export function keepPlace(
   if (!row) return null;
   const now = source.indexOf(row.id);
   if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
+  // The row itself was moved when the rows around it are in their old order only without it
+  const order = old.drawn.map((d) => ({ d, now: source.indexOf(d.id) })).filter((o) => o.now >= 0);
+  const all = longestRun(order.map((o) => o.now));
+  const others = longestRun(order.filter((o) => o.d !== row).map((o) => o.now));
+  if (others === all) return null;
   return layout.top(now) + top - old.layout.top(row.at);
 }
 

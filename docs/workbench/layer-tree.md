@@ -133,8 +133,7 @@ few of them. When rows come, go or change their height above what is
 seen, the tree scrolls by as much, so that it stays in its place, and
 turns the scroll anchoring of the browser off on the scroller. It does
 not when the front of the tree is in sight, so that what comes in there
-is seen, nor when the row at the top is gone or was moved into another
-parent.
+is seen, nor when the row at the top is gone or was itself moved.
 
 ## Contract
 

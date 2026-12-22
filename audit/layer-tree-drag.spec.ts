@@ -195,8 +195,8 @@ test.describe('many rows', () => {
         seen.frames++;
         seen.slowest = Math.max(seen.slowest, now - last);
         last = now;
-        // After every other callback of this frame
-        queueMicrotask(() => {
+        // In a task of its own, after every callback of this frame
+        setTimeout(() => {
           const under = document.elementFromPoint(edge.left + 60, edge.bottom - 60);
           if (!under?.closest('[role="treeitem"]')) seen.empty++;
         });
