@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import type { TreeRowData, TreeSource } from '../../src/svelte/lib/treeRows.js';
+import {
+  type DrawnRow,
+  type Heights,
+  keepPlace,
+  layoutOf,
+  OVERSCAN,
+  ROWS_UNSEEN,
+  RowHeights,
+  rangeOf,
+} from '../../src/svelte/lib/virtualRows.js';
+
+// A source of rows given by their ids; "parent/id" puts a row under a parent
+function sourceOf(ids: string[]): TreeSource {
+  const list = ids.map((s) => {
+    const [parent, id] = s.includes('/') ? s.split('/') : [null, s];
+    return { id, parentId: parent } as TreeRowData;
+  });
+  return {
+    count: list.length,
+    rows: (a, b) => list.slice(a, b),
+    indexOf: (id) => list.findIndex((r) => r.id === id),
+  };
+}
+const many = (n: number) => sourceOf(Array.from({ length: n }, (_, i) => `r${i}`));
+const heights = (others: [string, number][] = []): Heights => ({
+  normal: 20,
+  others: new Map(others),
+});
+const drawn = (source: TreeSource, start: number, end: number): DrawnRow[] =>
+  source.rows(start, end).map((r, i) => ({ at: start + i, id: r.id, parentId: r.parentId }));
+
+describe('layoutOf', () => {
+  it('places the rows by the normal height, and adds what the others have more', () => {
+    const l = layoutOf(
+      many(100),
+      heights([
+        ['r10', 50],
+        ['r2', 30],
+        ['gone', 99],
+      ]),
+    );
+    expect([l.top(0), l.top(2), l.top(3), l.top(10), l.top(11)]).toEqual([0, 40, 70, 210, 260]);
+    expect([l.height(2), l.height(3), l.height(10)]).toEqual([30, 20, 50]);
+    expect(l.total).toBe(100 * 20 + 10 + 30);
+    expect(l.top(100)).toBe(l.total);
+  });
+
+  it('finds the row at a height, the first above the rows and the last below', () => {
+    const l = layoutOf(many(100), heights([['r2', 30]]));
+    expect([l.at(-5), l.at(0), l.at(19), l.at(20)]).toEqual([0, 0, 0, 1]);
+    expect([l.at(40), l.at(69), l.at(70), l.at(1e9)]).toEqual([2, 2, 3, 99]);
+    for (let i = 0; i < 100; i++) expect(l.at(l.top(i))).toBe(i);
+  });
+});
+
+describe('rangeOf', () => {
+  it('takes the visible rows and some before and after', () => {
+    const l = layoutOf(many(1000), heights());
+    expect(rangeOf(l, 2000, 200)).toEqual([100 - OVERSCAN, 111 + OVERSCAN]);
+    expect(rangeOf(l, 0, 200)).toEqual([0, 11 + OVERSCAN]);
+    expect(rangeOf(l, 19900, 200)).toEqual([995 - OVERSCAN, 1000]);
+    expect(rangeOf(layoutOf(many(0), heights()), 0, 200)).toEqual([0, 0]);
+  });
+
+  it('takes a set number of rows while the scroller has no height', () => {
+    const l = layoutOf(many(1000), heights());
+    expect(rangeOf(l, 0, 0)).toEqual([0, ROWS_UNSEEN + OVERSCAN]);
+  });
+});
+
+describe('RowHeights', () => {
+  it('takes the height most rows had as the normal one, and keeps the others by id', () => {
+    const h = new RowHeights();
+    expect(
+      h.measure([
+        ['a', 46],
+        ['b', 46],
+        ['c', 28],
+      ]),
+    ).toBe(true);
+    expect(h.now.normal).toBe(46);
+    expect(
+      h.measure([
+        ['d', 28],
+        ['e', 28],
+      ]),
+    ).toBe(true);
+    expect(h.now.normal).toBe(28);
+    expect([...h.now.others]).toEqual([
+      ['a', 46],
+      ['b', 46],
+    ]);
+    // Nothing new
+    expect(
+      h.measure([
+        ['f', 28],
+        ['a', 46],
+      ]),
+    ).toBe(false);
+    // Many tall rows in sight do not change what is normal
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) h.leave(id);
+    h.measure([
+      ['t1', 46],
+      ['t2', 46],
+    ]);
+    expect(h.now.normal).toBe(28);
+    // A tall row that got the normal height
+    expect(h.measure([['t1', 28]])).toBe(true);
+    expect([...h.now.others.keys()]).toEqual(['a', 'b', 't2']);
+  });
+
+  it('takes a new normal height when all the rows of the old one changed', () => {
+    const h = new RowHeights();
+    for (let i = 0; i < 100; i++) {
+      h.measure([[`r${i}`, 28]]);
+      if (i < 95) h.leave(`r${i}`);
+    }
+    h.measure([
+      ['r95', 36],
+      ['r96', 36],
+    ]);
+    expect(h.now.normal).toBe(28);
+    h.measure([
+      ['r97', 36],
+      ['r98', 36],
+      ['r99', 36],
+    ]);
+    expect(h.now).toEqual({ normal: 36, others: new Map() });
+  });
+
+  it('leaves a row without a height out', () => {
+    const h = new RowHeights();
+    expect(h.measure([['a', 0]])).toBe(false);
+    expect(h.has('a')).toBe(false);
+  });
+});
+
+describe('keepPlace', () => {
+  const ids = Array.from({ length: 50 }, (_, i) => `l/r${i}`);
+  const before = sourceOf(ids);
+  const old = { layout: layoutOf(before, heights()), drawn: drawn(before, 0, 40) };
+  const keep = (after: string[], top: number, h = heights()) => {
+    const source = sourceOf(after);
+    return keepPlace(old, layoutOf(source, h), source, top);
+  };
+
+  it('follows the row at the top when rows come or go before it', () => {
+    expect(keep(['l/n1', 'l/n2', ...ids], 205)).toBe(245);
+    expect(keep(ids.slice(3), 205)).toBe(145);
+  });
+
+  it('follows it when a row above it changes its height', () => {
+    expect(keep(ids, 205, heights([['r3', 50]]))).toBe(235);
+    // Its own height, and one below it, move nothing above
+    expect(
+      keep(
+        ids,
+        205,
+        heights([
+          ['r10', 50],
+          ['r12', 50],
+        ]),
+      ),
+    ).toBe(205);
+  });
+
+  it('stays when that row is gone or has another parent, and at the front of the list', () => {
+    expect(keep(['l/n', ...ids.filter((s) => s !== 'l/r10')], 205)).toBeNull();
+    expect(keep([...ids.filter((s) => s !== 'l/r10'), 'm/r10'], 205)).toBeNull();
+    expect(keep(['l/n', ...ids], 0)).toBeNull();
+    expect(keep(['l/n', ...ids], -30)).toBeNull();
+  });
+
+  it('keeps what comes after the list when the list is above the visible part', () => {
+    expect(keep(['l/n1', 'l/n2', ...ids], 1100)).toBe(1140);
+  });
+});

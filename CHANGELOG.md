@@ -4,8 +4,23 @@ All notable changes to `@sakuzu/kata` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 follows semantic versioning.
 
-## [Unreleased]
+## [2.0.0] - Unreleased
 
+LayerTree draws only the rows in sight of a tree of any size, and drags
+its rows itself. Its props stay as they were; what changes for existing
+callers is the shape of its DOM (flat rows) and that touch and a pen drag
+a row by its grip only.
+
+- Added: `source` on LayerTree, the rows that show read by position
+  (`TreeSource` of `TreeRowData`), instead of `nodes`. The source tells
+  which rows are selected and open; `onselect` then gets the row pressed
+  and the keys held only.
+- Added: `scroller` on LayerTree, the element that scrolls the tree. With
+  it only the rows in sight and ten before and after them are in the DOM,
+  the keys and a drag reach the others by position, and what is seen
+  stays in its place when rows above it come, go or change their height.
+- Added: `scroller` on Panel (bindable), the element that scrolls its
+  content.
 - Changed: LayerTree drags its rows itself, with Pointer Events, instead
   of SortableJS. A mouse picks a row up anywhere but on its buttons,
   fields and subrows, after 10px; a finger or a pen by its grip only,

@@ -18,6 +18,9 @@
   //     <Stack gap={0}><SectionHeader …/><Block>…</Block></Stack>
   //     {#snippet foot()}<Footer>…</Footer>{/snippet}
   //   </Panel>
+  //
+  // bind:scroller gives the element that scrolls the content, which a LayerTree with many rows
+  // needs.
   let {
     side = 'panel',
     fit = false,
@@ -27,6 +30,7 @@
     label,
     head,
     foot,
+    scroller = $bindable(),
     children,
   }: {
     /** rail and panel are fixed widths; fill takes the rest of the row (a dock) */
@@ -45,6 +49,8 @@
     head?: Snippet;
     /** The foot, a Footer, for a panel with a main action */
     foot?: Snippet;
+    /** The element that scrolls the content (bindable, set by the panel) */
+    scroller?: HTMLElement;
     /** The content; it scrolls when it overflows */
     children: Snippet;
   } = $props();
@@ -120,7 +126,7 @@
     ></div>
   {/if}
   {@render head?.()}
-  <div class="scroll">{@render children()}</div>
+  <div class="scroll" bind:this={scroller}>{@render children()}</div>
   {@render foot?.()}
 </section>
 

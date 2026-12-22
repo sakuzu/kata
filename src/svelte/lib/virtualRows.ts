@@ -1,0 +1,218 @@
+// virtualRows: which rows of a long list are drawn, and where. The list is as tall as all its rows,
+// and only the rows in the visible part of its scroller, and some before and after, are in the
+// DOM, each one at its own place.
+//
+// Most rows have one height, the normal one, so the place of a row is its position times that
+// height, plus what the taller rows before it add. The taller rows are few and are kept by id
+// (RowHeights). A layout (layoutOf) is the places for one source and one set of heights, and is
+// never changed: a new source or a new height makes a new one, and the difference between the two
+// says how far to scroll so that what is seen stays where it is (keepPlace).
+//
+// What is read from the DOM is read by the functions at the end, which a test replaces.
+import type { TreeSource } from './treeRows.js';
+
+/** How many rows are drawn before and after the visible ones */
+export const OVERSCAN = 10;
+/** How many rows are taken as visible while the scroller has no height (before it is laid out) */
+export const ROWS_UNSEEN = 50;
+/** The height of a row before one was measured */
+const FIRST_GUESS = 28;
+
+/** Where the rows are, in px down from the top of the first one */
+export interface RowLayout {
+  readonly count: number;
+  /** The height of all the rows */
+  readonly total: number;
+  /** The top of the row at a position (count: the end of the last one) */
+  top(i: number): number;
+  height(i: number): number;
+  /** The position of the row at y: the first one above the rows, the last one below them */
+  at(y: number): number;
+}
+
+/** The heights of the rows: the normal one, and those of the rows of another height */
+export interface Heights {
+  readonly normal: number;
+  readonly others: ReadonlyMap<string, number>;
+}
+
+export function layoutOf(source: TreeSource, { normal, others }: Heights): RowLayout {
+  const count = source.count;
+  const odd: { at: number; height: number }[] = [];
+  for (const [id, height] of others) {
+    const at = source.indexOf(id);
+    if (at >= 0 && at < count) odd.push({ at, height });
+  }
+  odd.sort((a, b) => a.at - b.at);
+  // What the rows of another height before each of them add
+  const added = [0];
+  for (const o of odd) added.push(added[added.length - 1] + o.height - normal);
+  // How many of them are before a position
+  const before = (i: number) => {
+    let lo = 0;
+    let hi = odd.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (odd[mid].at < i) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const top = (i: number) => i * normal + added[before(i)];
+  const height = (i: number) => {
+    const o = odd[before(i)];
+    return o?.at === i ? o.height : normal;
+  };
+  return {
+    count,
+    total: top(count),
+    top,
+    height,
+    at(y) {
+      let lo = 0;
+      let hi = Math.max(0, count - 1);
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (top(mid) <= y) lo = mid;
+        else hi = mid - 1;
+      }
+      return lo;
+    },
+  };
+}
+
+/** The rows to draw, [start, end), with the visible part of the scroller at top, height px tall */
+export function rangeOf(layout: RowLayout, top: number, height: number): [number, number] {
+  if (layout.count === 0) return [0, 0];
+  const first = layout.at(top);
+  const last = height > 0 ? layout.at(top + height) : first + ROWS_UNSEEN - 1;
+  return [Math.max(0, first - OVERSCAN), Math.min(layout.count, last + 1 + OVERSCAN)];
+}
+
+/**
+ * The heights of the rows as they are measured. The normal height is the one most of the rows drawn
+ * so far had. When every row of the normal height gets another one (a new text size), what was
+ * counted is of no use, and the rows drawn now are counted alone.
+ */
+export class RowHeights {
+  #counts = new Map<number, number>();
+  // The rows in the DOM
+  #drawn = new Map<string, number>();
+  #others = new Map<string, number>();
+  #normal = 0;
+
+  get now(): Heights {
+    return { normal: this.#normal || FIRST_GUESS, others: new Map(this.#others) };
+  }
+
+  /** The row is in the DOM and was measured */
+  has(id: string): boolean {
+    return this.#drawn.has(id);
+  }
+
+  /** Takes the heights of rows in the DOM; true when a height differs from what was known */
+  measure(rows: Iterable<readonly [string, number]>): boolean {
+    const normal = this.#normal;
+    let changed = false;
+    let lost = false;
+    for (const [id, px] of rows) {
+      // A row that is not laid out has no height
+      if (!(px > 0)) continue;
+      const height = Math.round(px * 100) / 100;
+      const old = this.#drawn.get(id);
+      if (old === height) continue;
+      if (old !== undefined && old === this.#normal) lost = true;
+      this.#drawn.set(id, height);
+      this.#counts.set(height, (this.#counts.get(height) ?? 0) + 1);
+      if ((this.#others.get(id) ?? this.#normal) !== height) changed = true;
+    }
+    if (lost && ![...this.#drawn.values()].includes(this.#normal)) {
+      this.#counts.clear();
+      for (const h of this.#drawn.values()) this.#counts.set(h, (this.#counts.get(h) ?? 0) + 1);
+    }
+    let most = this.#counts.get(this.#normal) ?? 0;
+    for (const [height, n] of this.#counts) {
+      if (n > most) {
+        most = n;
+        this.#normal = height;
+      }
+    }
+    if (!changed && this.#normal === normal) return false;
+    for (const [id, height] of this.#drawn) this.#others.set(id, height);
+    for (const [id, height] of this.#others) if (height === this.#normal) this.#others.delete(id);
+    return true;
+  }
+
+  /** The row left the DOM; its height is still known */
+  leave(id: string): void {
+    this.#drawn.delete(id);
+  }
+}
+
+/** A row in the DOM: its position when it was drawn, its id and its parent */
+export interface DrawnRow {
+  at: number;
+  id: string;
+  parentId: string | null;
+}
+
+/**
+ * Where the visible part starts in the new layout so that what is seen stays in its place, or null
+ * when the scroller stays as it is. top is where it starts in the old one.
+ *
+ * It follows the row at the top of the visible part. It stays when that row is gone or has another
+ * parent (someone moved it), and when the front of the list is in sight, so that what comes in at
+ * the front is seen.
+ */
+export function keepPlace(
+  old: { layout: RowLayout; drawn: readonly DrawnRow[] },
+  layout: RowLayout,
+  source: TreeSource,
+  top: number,
+): number | null {
+  if (top <= 0 || old.layout.count === 0) return null;
+  // The list is above the visible part: what comes after it stays
+  if (top >= old.layout.total) return top + layout.total - old.layout.total;
+  const at = old.layout.at(top);
+  // The row there; the nearest one drawn when the scroller went on since the last drawing
+  let row: DrawnRow | undefined;
+  for (const d of old.drawn) if (!row || Math.abs(d.at - at) < Math.abs(row.at - at)) row = d;
+  if (!row) return null;
+  const now = source.indexOf(row.id);
+  if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
+  return layout.top(now) + top - old.layout.top(row.at);
+}
+
+/** The visible part of the scroller, in the rows' own px */
+export interface View {
+  /** Where it starts, down from the top of the first row (negative above it) */
+  top: number;
+  height: number;
+  /** The px of the window for one px of the rows (a scale or a zoom around the tree) */
+  scale: number;
+}
+
+/** Reads the visible part of the scroller. rows is the element that holds the rows */
+export function readView(scroller: HTMLElement, rows: HTMLElement): View {
+  const box = rows.getBoundingClientRect();
+  // The rows' element has the height it was given, long enough to tell the scale exactly
+  const own = Number.parseFloat(rows.style.height);
+  const scale = own > 0 && box.height > 0 ? box.height / own : 1;
+  const page = scroller === document.scrollingElement;
+  const top = page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop * scale;
+  return { top: (top - box.top) / scale, height: scroller.clientHeight, scale };
+}
+
+/** The height of the element of a row, in its own px, whatever the scale around it */
+export function readHeight(el: HTMLElement): number {
+  return Number.parseFloat(getComputedStyle(el).height) || 0;
+}
+
+/** Calls back with the elements whose size changed; nothing where the browser cannot tell */
+export function watchSizes(
+  changed: (els: HTMLElement[]) => void,
+): Pick<ResizeObserver, 'observe' | 'unobserve' | 'disconnect'> {
+  if (typeof ResizeObserver === 'undefined')
+    return { observe() {}, unobserve() {}, disconnect() {} };
+  return new ResizeObserver((entries) => changed(entries.map((e) => e.target as HTMLElement)));
+}

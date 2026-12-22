@@ -12,7 +12,9 @@ opens. To reorder by dragging, put the [sortable](sortable.md) action on
 the elements that hold the rows, or follow the pointer in the
 application and show the place with a DropLine, as
 [LayerTree](../workbench/layer-tree.md) does with its flat rows. Items of
-one kind that neither nest nor move are a [List](list.md).
+one kind that neither nest nor move are a [List](list.md). A Tree draws
+every row it is given; for thousands of rows, use a LayerTree with a
+`source` and a `scroller`, which draws only the rows in sight.
 
 ## Props
 

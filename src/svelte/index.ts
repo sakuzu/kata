@@ -184,6 +184,7 @@ export {
   type Shortcut,
   shortcutText,
 } from './lib/shortcuts.js';
+export type { TreeRowData, TreeSource } from './lib/treeRows.js';
 export { createNarrow, isNarrowerThan, WIDTHS } from './lib/viewport.svelte.js';
 export { defaultMessages, getMessages, type Messages, setMessages } from './messages.js';
 export { type SortableParams, type SortMove, type SortOver, sortable } from './sortable.js';

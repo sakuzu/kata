@@ -67,7 +67,7 @@ export const SCROLL_EDGE = 40;
 export const SCROLL_BASE = 0.72;
 /** How the speed grows with the time spent at the edge: base × min(1 + GROW × s², MAX) */
 export const SCROLL_GROW = 4;
-export const SCROLL_MAX = 60;
+export const SCROLL_MAX = 150;
 
 /** The position of the row at y, or -1 above the first row and count below the last */
 export function rowAtY(rows: DragRows, y: number): number {

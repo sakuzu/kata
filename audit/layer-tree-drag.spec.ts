@@ -92,6 +92,147 @@ test('held at the bottom edge, the page scrolls to the end of the list and stops
   await page.mouse.up();
 });
 
+// 10,000 rows in a panel (layer-tree-rows): only the rows in sight are in the DOM
+test.describe('many rows', () => {
+  const panel = (page: Page) => page.locator('section[data-role="panel"] > .scroll');
+  const topOf = (page: Page) => panel(page).evaluate((el) => el.scrollTop);
+  // The ids of the rows whose boxes are in the visible part of the panel, from the top, and the
+  // part of its height that they do not cover (the tree is taller than it there)
+  const inSight = (page: Page) =>
+    panel(page).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const rows = [...el.querySelectorAll('[role="treeitem"]')]
+        .map((r) => ({ id: r.getAttribute('data-id'), box: r.getBoundingClientRect() }))
+        .filter((r) => r.box.bottom > box.top + 0.5 && r.box.top < box.bottom - 0.5)
+        .sort((a, b) => a.box.top - b.box.top);
+      const covered = rows.reduce(
+        (sum, r) => sum + Math.min(r.box.bottom, box.bottom) - Math.max(r.box.top, box.top),
+        0,
+      );
+      return { ids: rows.map((r) => r.id), empty: box.height - covered };
+    });
+  let errors: string[] = [];
+  test.beforeEach(async ({ page }) => {
+    errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('/layer-tree-rows/', { waitUntil: 'networkidle' });
+    await expect(rowOf(tree(page), 'shop-1')).toBeVisible();
+  });
+  test.afterEach(() => expect(errors).toEqual([]));
+
+  test('a few rows are in the DOM, they cover the panel wherever it scrolls, and End works', async ({
+    page,
+  }) => {
+    const t = tree(page);
+    expect(await t.locator('[role="treeitem"]').count()).toBeLessThan(50);
+    for (const top of [3000, 150_001, 400]) {
+      await panel(page).evaluate((el, y) => {
+        el.scrollTop = y;
+      }, top);
+      await expect.poll(async () => Math.abs((await inSight(page)).empty)).toBeLessThan(1);
+      expect(await t.locator('[role="treeitem"]').count()).toBeLessThan(50);
+    }
+    await rowOf(t, 'shop-5').focus();
+    await page.keyboard.press('End');
+    await expect(rowOf(t, 'note-3')).toBeFocused();
+    await expect(rowOf(t, 'note-3')).toBeInViewport({ ratio: 0.99 });
+    // What comes after the tree is right under its last row
+    const last = await rowOf(t, 'note-3').boundingBox();
+    const after = await page.getByText('Background').locator('xpath=..').boundingBox();
+    if (!last || !after) throw new Error('no box');
+    expect(after.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
+    expect(after.y - last.y - last.height).toBeLessThan(30);
+  });
+
+  test('what is seen stays when rows come in at the front and a row above it grows', async ({
+    page,
+  }) => {
+    const t = tree(page);
+    await rowOf(t, 'shops').click();
+    await expect(t.getByText('New shapes go into this layer.')).toBeVisible();
+    await panel(page).evaluate((el) => {
+      el.scrollTop = 200;
+    });
+    const before = await inSight(page);
+    const y = (await rowOf(t, before.ids[2] ?? '').boundingBox())?.y ?? 0;
+    // The line under the first row goes, above what is seen
+    await rowOf(t, before.ids[2] ?? '').click();
+    await expect(t.getByText('New shapes go into this layer.')).toHaveCount(0);
+    const at = async () => (await rowOf(t, before.ids[2] ?? '').boundingBox())?.y ?? 0;
+    await expect.poll(async () => Math.abs((await at()) - y)).toBeLessThan(1);
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add 5 in front' }).click();
+    await page.waitForTimeout(100);
+    expect(Math.abs((await at()) - y)).toBeLessThan(1);
+    // At the front, what comes in is seen
+    await panel(page).evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.getByRole('button', { name: 'Add 5 in front' }).click();
+    await expect(rowOf(t, 'new-16')).toBeInViewport();
+    expect(await topOf(page)).toBe(0);
+  });
+
+  test('a drag held at the edge crosses 10,000 rows in 10 seconds, over drawn rows', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const t = tree(page);
+    const from = await rowOf(t, 'shop-1').boundingBox();
+    const box = await panel(page).boundingBox();
+    if (!from || !box) throw new Error('no box');
+    const x = from.x + from.width / 2;
+    await page.mouse.move(x, from.y + from.height / 2);
+    await page.mouse.down();
+    // Each frame: how long since the last one, and what the rows leave empty at the bottom edge
+    await panel(page).evaluate((el) => {
+      const seen = { frames: 0, slowest: 0, empty: 0, ms: 0, px: el.scrollHeight };
+      (window as unknown as { seen: typeof seen }).seen = seen;
+      const start = performance.now();
+      let last = start;
+      const edge = el.getBoundingClientRect();
+      const step = (now: number) => {
+        seen.frames++;
+        seen.slowest = Math.max(seen.slowest, now - last);
+        last = now;
+        // After every other callback of this frame
+        queueMicrotask(() => {
+          const under = document.elementFromPoint(edge.left + 60, edge.bottom - 60);
+          if (!under?.closest('[role="treeitem"]')) seen.empty++;
+        });
+        if (el.scrollTop + el.clientHeight < el.scrollHeight - 1) requestAnimationFrame(step);
+        else seen.ms = performance.now() - start;
+      };
+      requestAnimationFrame(step);
+    });
+    // 4px inside the bottom edge
+    await page.mouse.move(x, box.y + box.height - 4, { steps: 8 });
+    const read = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { seen: Record<'frames' | 'slowest' | 'empty' | 'ms', number> })
+            .seen,
+      );
+    await expect.poll(async () => (await read()).ms, { timeout: 20_000 }).toBeGreaterThan(0);
+    const seen = await read();
+    console.log(`10,000 rows crossed: ${JSON.stringify(seen)}`);
+    expect(seen.ms).toBeLessThan(10_000);
+    // Rows are drawn in each frame (the last ones show what comes after the tree)
+    expect(seen.empty).toBeLessThan(5);
+    // The dragged row is still in the DOM, 10,000 rows away
+    await expect(t.locator('[role="treeitem"][data-id="shop-1"][data-dragging]')).toHaveCount(1);
+    expect(await t.locator('[role="treeitem"]').count()).toBeLessThan(50);
+    // Onto the top of the last note: into Notes
+    const note = await rowOf(t, 'note-3').boundingBox();
+    if (!note) throw new Error('no box');
+    await page.mouse.move(x, note.y + 3, { steps: 4 });
+    await page.mouse.up();
+    await expect(rowOf(t, 'shop-1')).toBeInViewport();
+    const ids = await idsOf(t);
+    expect(ids.slice(-4)).toEqual(['note-1', 'note-2', 'shop-1', 'note-3']);
+  });
+});
+
 test.describe('touch', () => {
   test.use({ hasTouch: true });
 

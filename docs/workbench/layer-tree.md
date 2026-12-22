@@ -57,7 +57,9 @@ way. For a list with depth that is not a stack of layers, use a
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `nodes` | required | The nodes at the root, `TreeNode[]` |
+| `nodes` | | The nodes at the root, `TreeNode[]`; this or `source` |
+| `source` | | The rows read by position, a `TreeSource` |
+| `scroller` | | The element that scrolls the tree: draws the rows in sight |
 | `label` | required | The name of the tree and the title of its head |
 | `head` | `true` | Shows the head: the title and the add menu |
 | `selected` | `[]` | The ids of the selected nodes (bindable) |
@@ -79,6 +81,60 @@ way. For a list with depth that is not a stack of layers, use a
 | `actions` | | Actions of a row before the eye and the lock: `(node)` |
 | `actionsAfter` | `false` | Puts `actions` after the eye and the lock |
 | `subrows` | | Draws what goes under a row, before its children: `(node)` |
+
+## Many rows
+
+For a tree of thousands of rows, give `source` instead of `nodes`, and
+`scroller`. A `TreeSource` is the rows that show, in their order, read by
+position:
+
+| Member | Description |
+| --- | --- |
+| `count` | The number of the rows |
+| `rows(start, end)` | The rows from `start` up to `end`, `TreeRowData[]` |
+| `indexOf(id)` | The position of the row of an id, or -1 |
+
+A `TreeRowData` has the fields of a node but `children`, and its place in
+the tree: `depth`, `parentId`, `expandable`, `expanded`, `selected`,
+`index` and `siblings` (its place among the children of its parent and
+their number) and `dimmed` (a container around it is hidden). The
+snippets and `canDrop` get it where they get a node otherwise.
+
+```svelte
+<Panel side="fill" bind:scroller>
+  {#if scroller}
+    <LayerTree label="Layers" {source} {scroller}
+      onselect={([id], keys) => select(id, keys)}
+      onexpand={(id, open) => setOpen(id, open)} />
+  {/if}
+</Panel>
+```
+
+Give a new source whenever the rows change; the tree then reads the rows
+it draws again. The source holds the selection and which rows are open,
+so `selected` and `expanded` are not used: a press calls `onselect` with
+the id of the row pressed alone and the keys held, and the application
+works out a range or adds the row; the chevron calls `onexpand`, and the
+row opens when the source says so.
+
+`scroller` is the element around the tree that scrolls it, such as the
+one a [Panel](../components/panel.md) gives with `bind:scroller`. With it
+only the rows in sight and ten before and after them are in the DOM;
+without it all of them are, so show the tree once the element is there.
+The tree is as tall as all its rows, and what comes after it in the
+scroller follows its last row. The row with the focus, the one being
+renamed and the one being dragged stay in the DOM out of sight. The keys
+move by position, and scroll to a row that is not in the DOM. `scroller`
+works with `nodes` too.
+
+Most rows are taken to have one height; a taller one (with subrows, or a
+note under its name) is measured when it is drawn, and there should be
+few of them. When rows come, go or change their height above what is
+seen, the tree scrolls by as much, so that it stays in its place, and
+turns the scroll anchoring of the browser off on the scroller. It does
+not when the front of the tree is in sight, so that what comes in there
+is seen, nor when the row at the top is gone or was moved into another
+parent.
 
 ## Contract
 
@@ -173,3 +229,5 @@ input) and `add`.
 ## Example
 
 [LayerTree](../../examples/layer-tree/)
+
+[LayerTree with 10,000 rows](../../examples/layer-tree-rows/)

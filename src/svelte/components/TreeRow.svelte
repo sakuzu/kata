@@ -144,8 +144,9 @@
   });
 
   function toggle() {
-    expanded = !expanded;
-    ontoggle?.(expanded);
+    const open = !expanded;
+    expanded = open;
+    ontoggle?.(open);
   }
   // The arrow keys open and close the row (Enter and Space press it, as ListItem does)
   function onkeydown(e: KeyboardEvent) {

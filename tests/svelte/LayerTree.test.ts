@@ -1,7 +1,32 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LayerTree, { type TreeNode } from '../../src/svelte/components/LayerTree.svelte';
+import type { TreeRowData, TreeSource } from '../../src/svelte/lib/treeRows.js';
+
+// What a LayerTree with a scroller reads from the DOM, which jsdom does not lay out: how tall the
+// visible part of the scroller is, the heights of the rows (by id, 28px by default), and what is
+// told of a change of size. The rows start at the top of the scroller
+const dom = vi.hoisted(() => ({
+  height: 0,
+  heights: new Map<string, number>(),
+  watchers: [] as { changed: (els: HTMLElement[]) => void; els: Set<Element> }[],
+}));
+vi.mock('../../src/svelte/lib/virtualRows.js', async (load) => ({
+  ...(await load<typeof import('../../src/svelte/lib/virtualRows.js')>()),
+  readView: (scroller: HTMLElement) => ({ top: scroller.scrollTop, height: dom.height, scale: 1 }),
+  readHeight: (el: HTMLElement) =>
+    dom.heights.get(el.querySelector('[data-node]')?.getAttribute('data-node') ?? '') ?? 28,
+  watchSizes: (changed: (els: HTMLElement[]) => void) => {
+    const els = new Set<Element>();
+    dom.watchers.push({ changed, els });
+    return {
+      observe: (el: Element) => els.add(el),
+      unobserve: (el: Element) => els.delete(el),
+      disconnect: () => els.clear(),
+    };
+  },
+}));
 
 const settle = async () => {
   await tick();
@@ -934,5 +959,297 @@ describe('LayerTree', () => {
     fireEvent.keyDown(row(container, 'g'), { key: 'ArrowDown' });
     fireEvent.click(row(container, 'g'));
     expect(reads).toBe(0);
+  });
+});
+
+describe('LayerTree with a source', () => {
+  // An open layer of n shapes: the row 0 is the layer, r1 the first shape
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `r${i + 1}`);
+  interface Options {
+    selected?: string[];
+    /** The rows that are there now, when fewer than count */
+    there?: number;
+    row?: (id: string) => Partial<TreeRowData>;
+  }
+  function sourceOf(items: string[], { selected = [], there, row }: Options = {}): TreeSource {
+    const count = items.length + 1;
+    const places = new Map(items.map((id, i) => [id, i + 1]));
+    const make = (i: number): TreeRowData => {
+      const id = i === 0 ? 'layer' : items[i - 1];
+      return {
+        ...leaf(id),
+        kind: i === 0 ? 'layer' : 'shape',
+        depth: i === 0 ? 0 : 1,
+        parentId: i === 0 ? null : 'layer',
+        expandable: i === 0,
+        expanded: i === 0,
+        selected: selected.includes(id),
+        index: i === 0 ? 0 : i - 1,
+        siblings: i === 0 ? 1 : items.length,
+        dimmed: false,
+        ...row?.(id),
+      };
+    };
+    return {
+      count,
+      rows: (start, end) =>
+        Array.from({ length: Math.max(0, Math.min(end, there ?? count) - start) }, (_, i) =>
+          make(start + i),
+        ),
+      indexOf: (id) => (id === 'layer' ? 0 : (places.get(id) ?? -1)),
+    };
+  }
+  const drawn = (container: HTMLElement) =>
+    [...container.querySelectorAll('[role="treeitem"]')].map((e) => e.getAttribute('data-id'));
+  const topOf = (container: HTMLElement, id: string) =>
+    row(container, id).closest<HTMLElement>('[data-row]')?.style.top;
+  const frame = async () => {
+    await new Promise((r) => requestAnimationFrame(r));
+    await settle();
+  };
+  // A tree in a scroller 280px high (10 rows)
+  function mount(source: TreeSource, props: Record<string, unknown> = {}) {
+    const scroller = document.createElement('div');
+    document.body.appendChild(scroller);
+    const base = { label: 'Layers', scroller, ...props };
+    const out = render(LayerTree, { target: scroller, props: { ...base, source } });
+    const scroll = async (top: number) => {
+      scroller.scrollTop = top;
+      await fireEvent.scroll(scroller);
+      await frame();
+    };
+    // As the browser tells of a change of the height of a row
+    const resize = async (id: string, height: number) => {
+      // The rows drawn last are watched from the next frame
+      await frame();
+      dom.heights.set(id, height);
+      const el = row(out.container, id).closest<HTMLElement>('[data-row]') as HTMLElement;
+      for (const w of dom.watchers) if (w.els.has(el)) w.changed([el]);
+      await settle();
+    };
+    const give = async (next: TreeSource) => {
+      await out.rerender({ ...base, source: next });
+      await settle();
+    };
+    return { ...out, scroller, scroll, resize, give };
+  }
+
+  beforeEach(() => {
+    dom.height = 280;
+    dom.heights.clear();
+    dom.watchers.length = 0;
+  });
+
+  it('draws the rows in sight and ten around them, in the height of all the rows', async () => {
+    const { container, scroll } = mount(sourceOf(ids(100_000)));
+    await settle();
+    // 11 in sight (the last one partly) and 10 after them
+    expect(drawn(container)).toEqual(['layer', ...ids(20)]);
+    const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
+    expect(rows?.style.height).toBe(`${100_001 * 28}px`);
+    await scroll(28 * 50_000);
+    expect(drawn(container)).toHaveLength(31);
+    expect(drawn(container)[0]).toBe('r49990');
+    expect(topOf(container, 'r50000')).toBe(`${28 * 50_000}px`);
+    await scroll(28 * 100_001 - 280);
+    expect(drawn(container).at(-1)).toBe('r100000');
+  });
+
+  it('draws 50 rows and ten more while the scroller has no height, and all without one', async () => {
+    dom.height = 0;
+    const { container, unmount } = mount(sourceOf(ids(1000)));
+    await settle();
+    expect(drawn(container)).toHaveLength(60);
+    unmount();
+    const all = render(LayerTree, { source: sourceOf(ids(200)), label: 'Layers' });
+    expect(drawn(all.container)).toHaveLength(201);
+    expect(topOf(all.container, 'r1')).toBe('');
+  });
+
+  it('moves the focus by the position of the rows, to rows that are not in the DOM', async () => {
+    const { container, scroller, scroll } = mount(sourceOf(ids(1000)));
+    await settle();
+    const focused = () => document.activeElement?.parentElement?.getAttribute('data-id');
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+    row(container, 'layer').focus();
+    await press('End');
+    expect(focused()).toBe('r1000');
+    expect(scroller.scrollTop).toBe(28 * 1001 - 280);
+    await press('ArrowDown');
+    expect(focused()).toBe('r1000');
+    // The parent, far above
+    await press('ArrowLeft');
+    expect(focused()).toBe('layer');
+    expect(scroller.scrollTop).toBe(0);
+    await press('ArrowRight');
+    expect(focused()).toBe('r1');
+    // Down past the visible part, one row at a time
+    for (let i = 0; i < 30; i++) await press('ArrowDown');
+    expect(focused()).toBe('r31');
+    expect(scroller.scrollTop).toBe(28 * 32 - 280);
+    // The row with the focus stays, though it is out of sight, and the arrows go on from it
+    await scroll(28 * 500);
+    expect(focused()).toBe('r31');
+    expect(drawn(container)[0]).toBe('r31');
+    await press('ArrowUp');
+    expect(focused()).toBe('r30');
+    expect(scroller.scrollTop).toBe(28 * 30);
+    // It goes when the focus does
+    (document.activeElement as HTMLElement).blur();
+    await scroll(28 * 500);
+    expect(drawn(container)).not.toContain('r30');
+  });
+
+  it('keeps the row being renamed, with what was typed, when it is scrolled away', async () => {
+    const onrename = vi.fn();
+    const { container, scroll, getByRole } = mount(sourceOf(ids(1000)), { onrename });
+    await settle();
+    await fireEvent.keyDown(row(container, 'r3'), { key: 'F2' });
+    await settle();
+    const input = getByRole('textbox') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'Half a na' } });
+    await scroll(28 * 500);
+    expect(drawn(container)[0]).toBe('r3');
+    expect(getByRole('textbox')).toBe(input);
+    expect(input.value).toBe('Half a na');
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await settle();
+    expect(onrename).toHaveBeenCalledWith('r3', 'Half a na');
+    expect(document.activeElement).toBe(row(container, 'r3'));
+  });
+
+  it('reports the row pressed and the keys, and leaves the selection to the source', async () => {
+    const onselect = vi.fn();
+    const { container, give } = mount(sourceOf(ids(100), { selected: ['r2'] }), { onselect });
+    await settle();
+    const sel = (id: string) => row(container, id).parentElement?.getAttribute('aria-selected');
+    expect(sel('r2')).toBe('true');
+    await fireEvent.click(row(container, 'r5'));
+    expect(onselect).toHaveBeenLastCalledWith(['r5'], {
+      range: false,
+      toggle: false,
+      pressed: 'r5',
+    });
+    await fireEvent.click(row(container, 'r9'), { shiftKey: true });
+    expect(onselect).toHaveBeenLastCalledWith(['r9'], {
+      range: true,
+      toggle: false,
+      pressed: 'r9',
+    });
+    await fireEvent.click(row(container, 'r9'), { metaKey: true });
+    expect(onselect).toHaveBeenLastCalledWith(['r9'], expect.objectContaining({ toggle: true }));
+    expect([sel('r2'), sel('r5')]).toEqual(['true', 'false']);
+    await give(sourceOf(ids(100), { selected: ['r5'] }));
+    expect([sel('r2'), sel('r5')]).toEqual(['false', 'true']);
+  });
+
+  it('asks for a row to open and close, and shows it as the source says', async () => {
+    const onexpand = vi.fn();
+    const { container, getByRole, give } = mount(sourceOf(ids(3)), { onexpand });
+    await settle();
+    const layer = () => row(container, 'layer').parentElement?.getAttribute('aria-expanded');
+    await fireEvent.click(getByRole('button', { name: 'Collapse' }));
+    expect(onexpand).toHaveBeenLastCalledWith('layer', false);
+    // Not yet closed by the application
+    expect(layer()).toBe('true');
+    await fireEvent.click(getByRole('button', { name: 'Collapse' }));
+    expect(onexpand).toHaveBeenCalledTimes(2);
+    await give(sourceOf([], { row: () => ({ expanded: false }) }));
+    expect(layer()).toBe('false');
+    expect(drawn(container)).toEqual(['layer']);
+    await fireEvent.click(getByRole('button', { name: 'Expand' }));
+    expect(onexpand).toHaveBeenLastCalledWith('layer', true);
+  });
+
+  it('shows a dimmed row faded', async () => {
+    const { container } = mount(
+      sourceOf(ids(3), { row: (id) => ({ dimmed: id === 'r2', visible: id !== 'r3' }) }),
+    );
+    await settle();
+    const dim = ['r1', 'r2', 'r3'].map((id) =>
+      row(container, id).parentElement?.hasAttribute('data-dim'),
+    );
+    expect(dim).toEqual([false, true, true]);
+  });
+
+  it('places the rows after a taller one by its height, also once it is out of the DOM', async () => {
+    dom.heights.set('r2', 60);
+    const { container, scroller, scroll, resize } = mount(sourceOf(ids(1000)));
+    await settle();
+    expect(topOf(container, 'r2')).toBe('56px');
+    expect(topOf(container, 'r3')).toBe('116px');
+    await scroll(28 * 500 + 32);
+    expect(drawn(container)).not.toContain('r2');
+    expect(topOf(container, 'r500')).toBe(`${28 * 500 + 32}px`);
+    // A row above the visible part grows: what is seen stays in its place
+    await resize('r495', 48);
+    expect(topOf(container, 'r500')).toBe(`${28 * 500 + 52}px`);
+    expect(scroller.scrollTop).toBe(28 * 500 + 52);
+    // One in sight grows: the scroller stays
+    await resize('r503', 48);
+    expect(scroller.scrollTop).toBe(28 * 500 + 52);
+    expect(topOf(container, 'r504')).toBe(`${28 * 504 + 72}px`);
+  });
+
+  it('keeps what is seen in its place in a new source, unless it is the front', async () => {
+    const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)));
+    await settle();
+    // At the front, what comes in is seen
+    await give(sourceOf(['x', ...ids(1000)]));
+    expect(scroller.scrollTop).toBe(0);
+    expect(drawn(container)[1]).toBe('x');
+    // r100 at the top, 7px of it out of sight
+    await scroll(28 * 101 + 7);
+    await give(sourceOf(['y', 'z', 'x', ...ids(1000)]));
+    expect(scroller.scrollTop).toBe(28 * 103 + 7);
+    expect(topOf(container, 'r100')).toBe(`${28 * 103}px`);
+    // Gone: the scroller stays
+    await give(sourceOf(ids(1000).filter((id) => id !== 'r100')));
+    expect(scroller.scrollTop).toBe(28 * 103 + 7);
+    expect(drawn(container)).toContain('r104');
+  });
+
+  it('leaves a gap where the source has fewer rows than it told', async () => {
+    const { container, scroll } = mount(sourceOf(ids(1000), { there: 510 }));
+    await settle();
+    await scroll(28 * 505);
+    expect(drawn(container).at(-1)).toBe('r509');
+    expect(topOf(container, 'r509')).toBe(`${28 * 509}px`);
+    await scroll(28 * 900);
+    expect(drawn(container)).toEqual([]);
+  });
+
+  it('drops a row far from where it was, and keeps the dragged row in the DOM', async () => {
+    const onmove = vi.fn();
+    const onselect = vi.fn();
+    const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)), { onmove, onselect });
+    await settle();
+    // jsdom lays nothing out: the first row is where the scroller put it
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, -scroller.scrollTop, 300, 280),
+    );
+    await fireEvent.pointerDown(row(container, 'r1'), init(100, 42));
+    await fireEvent.pointerMove(window, init(200, 140));
+    await scroll(28 * 800);
+    expect(drawn(container)[0]).toBe('r1');
+    expect(row(container, 'r1').parentElement?.hasAttribute('data-dragging')).toBe(true);
+    // The pointer has not moved: the line follows the scrolling. 140 is the top of the row 805
+    const line = () =>
+      container.querySelector<HTMLElement>('[data-role="rule"]')?.parentElement?.style.top;
+    expect(line()).toBe(`${28 * 805}px`);
+    // Rows come in at the front: the same row is at the pointer, two further down
+    await give(sourceOf(['x', 'y', ...ids(1000)]));
+    expect(line()).toBe(`${28 * 807}px`);
+    await fireEvent.pointerUp(window, init(200, 140));
+    // x, y and r1 to r804 are before r805: 805 of them without r1 itself
+    expect(onmove).toHaveBeenCalledExactlyOnceWith({
+      id: 'r1',
+      parentId: 'layer',
+      index: 805,
+      ref: 'r805',
+      side: 'above',
+    });
+    await settle();
+    expect(drawn(container)).not.toContain('r1');
   });
 });

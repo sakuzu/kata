@@ -27,6 +27,7 @@ the user changes.
 | `label` | | The name of the panel as a region |
 | `head` | | The head, a Toolbar (a snippet) |
 | `foot` | | The foot, a Footer (a snippet) |
+| `scroller` | | The element that scrolls the content (bindable) |
 | `children` | required | The content |
 
 ## Contract
@@ -43,6 +44,8 @@ padding; text in the content always sits in a component that brings
 padding. Controls inside have a button's height. The grip of `resizable`
 has no look, only the resize cursor; it is pad-sm tall, the arrow keys
 move it by 32px, and the application keeps the height and its limits.
+`bind:scroller` gives the element that scrolls the content, which a
+[LayerTree](../workbench/layer-tree.md) with many rows takes.
 
 ## Example
 
