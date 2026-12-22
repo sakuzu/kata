@@ -1364,16 +1364,52 @@ describe('LayerTree with a source', () => {
   });
 
   it('leaves the focus where the application put it with a new source', async () => {
-    const { container, give } = mount(sourceOf(ids(100)));
-    await settle();
     const other = document.createElement('input');
     document.body.appendChild(other);
+    // A row that takes the focus away as it comes into the DOM
+    const taking = createRawSnippet((node: () => TreeNode) => ({
+      render: () => `<span>${node().name}</span>`,
+      setup: () => {
+        if (node().id === 'new') other.focus();
+      },
+    }));
+    const { container, give } = mount(sourceOf(ids(100)), { row: taking });
+    await settle();
     row(container, 'r3').focus();
-    const given = give(sourceOf([...ids(100).filter((id) => id !== 'r3'), 'r3']));
-    other.focus();
-    await given;
+    await give(sourceOf(['new', ...ids(100).filter((id) => id !== 'r3'), 'r3']));
+    expect(drawn(container)).toContain('new');
     expect(document.activeElement).toBe(other);
     other.remove();
+  });
+
+  it('keeps the drop into a group that the source cannot give for the moment', async () => {
+    const onmove = vi.fn();
+    const live = ids(100);
+    const source = sourceOf(live);
+    // The layer cannot be read once the rows have changed: another row is in its place
+    const stale = { on: false };
+    const { container, scroller } = mount(
+      {
+        ...source,
+        rows: (start, end) =>
+          source
+            .rows(start, end)
+            .map((r) => (stale.on && r.id === 'layer' ? { ...r, id: '?' } : r)),
+      },
+      { onmove },
+    );
+    await settle();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, -scroller.scrollTop, 300, 280),
+    );
+    await fireEvent.pointerDown(row(container, 'r5'), init(100, 28 * 5 + 14));
+    await fireEvent.pointerMove(window, init(200, 28 * 2 + 2));
+    stale.on = true;
+    await fireEvent.pointerMove(window, init(200, 28 * 2 + 3));
+    await fireEvent.pointerUp(window, init(200, 28 * 2 + 3));
+    expect(onmove).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'r5', parentId: 'layer', ref: 'r2' }),
+    );
   });
 
   it('scrolls by itself only: the focus it gives does not', async () => {

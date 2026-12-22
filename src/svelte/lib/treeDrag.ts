@@ -435,20 +435,23 @@ export class TreeDrag {
     const rows = o.rows();
     // The dragged row as it is now: rows may have come or gone before it
     const now = rows.indexOf(old.id);
-    const drag = now < 0 ? undefined : rows.row(now);
-    if (!drag) {
+    if (now < 0) {
       this.#finish(false);
       return;
     }
-    // Another row in its place: the rows changed and are about to be told of. The last target stands
-    if (drag.id !== old.id) return;
+    // Another row, or none, where it or the parent of the last target is: the rows changed and are
+    // about to be told of. The last target stands
+    const drag = rows.row(now);
+    const into = this.#target?.parentId ?? null;
+    const at = into === null ? -1 : rows.indexOf(into);
+    if (drag?.id !== old.id || (at >= 0 && rows.row(at)?.id !== into)) return;
     this.#drag = drag;
-    const at = o.origin();
+    const from = o.origin();
     const target = dropAt(
       rows,
       drag,
-      this.#x - at.left,
-      this.#y - at.top,
+      this.#x - from.left,
+      this.#y - from.top,
       (parentId) => o.allowed(drag.id, parentId),
       (depth) => o.indent(depth),
     );

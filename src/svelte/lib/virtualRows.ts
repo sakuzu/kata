@@ -166,15 +166,50 @@ export interface DrawnRow {
   parentId: string | null;
 }
 
-// The length of the longest run of growing numbers, not counting the ones between them
-function longestRun(list: readonly number[]): number {
-  // The least number that ends a run of each length
-  const ends: number[] = [];
-  for (const n of list) {
-    const at = ends.findIndex((e) => e >= n);
-    ends[at < 0 ? ends.length : at] = n;
+// Whether the row at a position is a row or inside it
+function isIn(source: TreeSource, i: number, id: string): boolean {
+  let row = source.rows(i, i + 1)[0];
+  while (row && row.id !== id) {
+    const up: number = row.parentId === null ? -1 : source.indexOf(row.parentId);
+    row = source.rows(up, up + 1)[0];
+    if (up < 0) return false;
   }
-  return ends.length;
+  return !!row;
+}
+
+// Whether a drawn row, now at a position, was itself moved among the rows around it, rather than
+// they. grown is how many more rows the source has.
+//
+// A row that is moved takes what is inside it along, and the rows it passes go the other way by as
+// many places as it is rows long. So when the rows that are now on its other side went no further
+// than that, it passed them; when one of them went further, that one was moved. With no such row
+// drawn, it was moved when it went far from the rows above it, further than new rows between them
+// explain
+function wasMoved(
+  drawn: readonly DrawnRow[],
+  row: DrawnRow,
+  now: number,
+  source: TreeSource,
+  grown: number,
+): boolean {
+  const inside = new Set([row.id]);
+  const passed: number[] = [];
+  let above = 0;
+  for (const d of drawn) {
+    if (d === row) continue;
+    if (d.parentId !== null && inside.has(d.parentId)) {
+      inside.add(d.id);
+      continue;
+    }
+    const to = source.indexOf(d.id);
+    if (to < 0) continue;
+    const before = d.at < row.at;
+    if (before) above = to - d.at;
+    if (before !== to < now) passed.push(Math.abs(to - d.at));
+  }
+  if (passed.length > 0)
+    return passed.every((by) => by === 0 || isIn(source, now + by - 1, row.id));
+  return now - row.at - above - Math.max(0, grown) > drawn.length;
 }
 
 /**
@@ -182,8 +217,8 @@ function longestRun(list: readonly number[]): number {
  * when the scroller stays as it is. top is where it starts in the old one.
  *
  * It follows the row at the top of the visible part. It stays when that row is gone or was moved (it
- * has another parent, or it left its place among the rows around it), and when the front of the list is in sight, so that what comes in at
- * the front is seen.
+ * has another parent, or it passed the rows around it), and when the front of the list is in sight,
+ * so that what comes in at the front is seen.
  */
 export function keepPlace(
   old: { layout: RowLayout; drawn: readonly DrawnRow[] },
@@ -201,21 +236,7 @@ export function keepPlace(
   if (!row) return null;
   const now = source.indexOf(row.id);
   if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
-  // The row itself was moved when the rows around it are in their old order only without it. What
-  // is inside it goes where it goes, and tells nothing
-  const inside = new Set([row.id]);
-  const order: { d: DrawnRow; now: number }[] = [];
-  for (const d of old.drawn) {
-    if (d.parentId !== null && inside.has(d.parentId)) {
-      inside.add(d.id);
-      continue;
-    }
-    const now = source.indexOf(d.id);
-    if (now >= 0) order.push({ d, now });
-  }
-  const all = longestRun(order.map((o) => o.now));
-  const others = longestRun(order.filter((o) => o.d !== row).map((o) => o.now));
-  if (others === all) return null;
+  if (wasMoved(old.drawn, row, now, source, layout.count - old.layout.count)) return null;
   return layout.top(now) + top - old.layout.top(row.at);
 }
 
