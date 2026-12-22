@@ -15,7 +15,7 @@ import type { TreeSource } from './treeRows.js';
 export const OVERSCAN = 10;
 /** How many rows are taken as visible while the scroller has no height (before it is laid out) */
 export const ROWS_UNSEEN = 50;
-/** How many measures are counted before the older ones count half */
+/** How many rows, those measured last, tell the normal height */
 const COUNTED = 256;
 /** The height of a row before one was measured */
 const FIRST_GUESS = 28;
@@ -97,7 +97,8 @@ export function rangeOf(layout: RowLayout, top: number, height: number): [number
  * counted is of no use, and the rows drawn now are counted alone.
  */
 export class RowHeights {
-  #counts = new Map<number, number>();
+  // The rows measured last, the latest at the end
+  #recent = new Map<string, number>();
   // The rows in the DOM
   #drawn = new Map<string, number>();
   #others = new Map<string, number>();
@@ -125,23 +126,22 @@ export class RowHeights {
       if (old === height) continue;
       if (old !== undefined && old === this.#normal) lost = true;
       this.#drawn.set(id, height);
-      this.#counts.set(height, (this.#counts.get(height) ?? 0) + 1);
+      this.#recent.delete(id);
+      this.#recent.set(id, height);
       if ((this.#others.get(id) ?? this.#normal) !== height) changed = true;
     }
     if (lost && ![...this.#drawn.values()].includes(this.#normal)) {
-      this.#counts.clear();
-      for (const h of this.#drawn.values()) this.#counts.set(h, (this.#counts.get(h) ?? 0) + 1);
+      this.#recent = new Map(this.#drawn);
     }
-    // The older measures weigh less and less, so that a new normal height wins soon
-    let sum = 0;
-    for (const n of this.#counts.values()) sum += n;
-    if (sum > COUNTED)
-      for (const [height, n] of this.#counts) {
-        if (n > 1) this.#counts.set(height, n >> 1);
-        else this.#counts.delete(height);
-      }
-    let most = this.#counts.get(this.#normal) ?? 0;
-    for (const [height, n] of this.#counts) {
+    // Of the rows measured last, each one once
+    for (const id of this.#recent.keys()) {
+      if (this.#recent.size <= COUNTED) break;
+      this.#recent.delete(id);
+    }
+    const counts = new Map<number, number>();
+    for (const h of this.#recent.values()) counts.set(h, (counts.get(h) ?? 0) + 1);
+    let most = counts.get(this.#normal) ?? 0;
+    for (const [height, n] of counts) {
       if (n > most) {
         most = n;
         this.#normal = height;
@@ -201,8 +201,18 @@ export function keepPlace(
   if (!row) return null;
   const now = source.indexOf(row.id);
   if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
-  // The row itself was moved when the rows around it are in their old order only without it
-  const order = old.drawn.map((d) => ({ d, now: source.indexOf(d.id) })).filter((o) => o.now >= 0);
+  // The row itself was moved when the rows around it are in their old order only without it. What
+  // is inside it goes where it goes, and tells nothing
+  const inside = new Set([row.id]);
+  const order: { d: DrawnRow; now: number }[] = [];
+  for (const d of old.drawn) {
+    if (d.parentId !== null && inside.has(d.parentId)) {
+      inside.add(d.id);
+      continue;
+    }
+    const now = source.indexOf(d.id);
+    if (now >= 0) order.push({ d, now });
+  }
   const all = longestRun(order.map((o) => o.now));
   const others = longestRun(order.filter((o) => o.d !== row).map((o) => o.now));
   if (others === all) return null;

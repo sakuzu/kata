@@ -653,10 +653,13 @@
       draggingId = null;
       line = null;
       intoId = null;
-      if (!target || src.indexOf(id) < 0) return;
-      // Without the row (the source is about to change), the target stands as it was worked out
+      const into = target?.parentId ?? null;
+      if (!target || src.indexOf(id) < 0 || (into !== null && src.indexOf(into) < 0)) return;
+      // Where the source cannot give the row or the parent (it is about to change), the target
+      // stands as it was worked out
       const from = at(id);
-      if (from && (staysPut(from, target) || !allowed(id, target.parentId))) return;
+      const known = from && (into === null || at(into));
+      if (known && (staysPut(from, target) || !allowed(id, into))) return;
       onmove?.({
         id,
         parentId: target.parentId,

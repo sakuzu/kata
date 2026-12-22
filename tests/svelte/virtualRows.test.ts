@@ -145,6 +145,20 @@ describe('RowHeights', () => {
     expect(h.now).toEqual({ normal: 36, others: new Map() });
   });
 
+  it('counts a row once, however often it is drawn', () => {
+    const h = new RowHeights();
+    const see = (name: string, n: number, height: number) => {
+      for (let i = 0; i < n; i++) {
+        h.measure([[`${name}${i}`, height]]);
+        h.leave(`${name}${i}`);
+      }
+    };
+    see('a', 5000, 28);
+    for (let pass = 0; pass < 20; pass++) see('tall', 30, 46);
+    expect(h.now.normal).toBe(28);
+    expect(h.now.others.size).toBe(30);
+  });
+
   it('leaves a row without a height out', () => {
     const h = new RowHeights();
     expect(h.measure([['a', 0]])).toBe(false);
@@ -197,6 +211,22 @@ describe('keepPlace', () => {
     // A row right after it, and one right before it
     expect(keep(ids.toSpliced(11, 0, 'l/n'), 205)).toBe(205);
     expect(keep(ids.toSpliced(10, 0, 'l/n'), 205)).toBe(225);
+  });
+
+  it('stays when an open group at the top was moved, whatever it holds', () => {
+    // The group r10 with its children, and the rows drawn around it
+    const tree = (children: number, at: number) => {
+      const group = ['l/r10', ...Array.from({ length: children }, (_, i) => `r10/c${i}`)];
+      const rest = Array.from({ length: 200 }, (_, i) => `l/r${i}`).filter((s) => s !== 'l/r10');
+      return sourceOf(rest.toSpliced(at, 0, ...group));
+    };
+    for (const children of [2, 5, 20])
+      for (const to of [0, 9, 11, 12, 199]) {
+        const was = tree(children, 10);
+        const from = { layout: layoutOf(was, heights()), drawn: drawn(was, 0, 40) };
+        const now = tree(children, to);
+        expect(keepPlace(from, layoutOf(now, heights()), now, 205)).toBeNull();
+      }
   });
 
   it('keeps what comes after the list when the list is above the visible part', () => {

@@ -440,6 +440,8 @@ export class TreeDrag {
       this.#finish(false);
       return;
     }
+    // Another row in its place: the rows changed and are about to be told of. The last target stands
+    if (drag.id !== old.id) return;
     this.#drag = drag;
     const at = o.origin();
     const target = dropAt(

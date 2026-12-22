@@ -1362,4 +1362,59 @@ describe('LayerTree with a source', () => {
     await frame();
     expect(drawn(container)[0]).toBe('r490');
   });
+
+  it('leaves the focus where the application put it with a new source', async () => {
+    const { container, give } = mount(sourceOf(ids(100)));
+    await settle();
+    const other = document.createElement('input');
+    document.body.appendChild(other);
+    row(container, 'r3').focus();
+    const given = give(sourceOf([...ids(100).filter((id) => id !== 'r3'), 'r3']));
+    other.focus();
+    await given;
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
+  it('scrolls by itself only: the focus it gives does not', async () => {
+    const { container, give } = mount(sourceOf(ids(100)));
+    await settle();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    row(container, 'r3').focus({ preventScroll: true });
+    await fireEvent.keyDown(row(container, 'r3'), { key: 'ArrowDown' });
+    await give(sourceOf([...ids(100).filter((id) => id !== 'r4'), 'r4']));
+    expect(document.activeElement).toBe(row(container, 'r4'));
+    expect(focus.mock.calls.length).toBeGreaterThan(2);
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
+  });
+
+  it('shows the whole last row with End, when the rows there are taller than thought', async () => {
+    for (let i = 990; i <= 1000; i++) dom.heights.set(`r${i}`, 60);
+    const { container, scroller } = mount(sourceOf(ids(1000)));
+    await settle();
+    row(container, 'layer').focus();
+    await fireEvent.keyDown(row(container, 'layer'), { key: 'End' });
+    expect(scroller.scrollTop).toBe(28 * 1001 + 11 * 32 - 280);
+  });
+
+  it.each([
+    ['at once', false],
+    ['after a move of the pointer', true],
+  ])('drops a row while the source has changed and not told, %s', async (_name, moves) => {
+    const onmove = vi.fn();
+    const live = ids(100);
+    const { container, scroller } = mount(sourceOf(live), { onmove });
+    await settle();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, -scroller.scrollTop, 300, 280),
+    );
+    await fireEvent.pointerDown(row(container, 'r5'), init(100, 28 * 5 + 14));
+    await fireEvent.pointerMove(window, init(200, 28 * 2 + 2));
+    live.unshift('x');
+    if (moves) await fireEvent.pointerMove(window, init(200, 28 * 2 + 3));
+    await fireEvent.pointerUp(window, init(200, 28 * 2 + 3));
+    expect(onmove).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'r5', parentId: 'layer', ref: 'r2', side: 'above' }),
+    );
+  });
 });
