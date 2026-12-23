@@ -246,7 +246,7 @@
   // framed: in a frame of its own, the only one that draws the rows around again after a jump
   function look(framed = false) {
     if (!scroller || !rowsEl) return;
-    const view = readView(scroller, rowsEl);
+    const view = readView(scroller, rowsEl, shown?.layout.total);
     const [from, to] = [start, end];
     viewTop = view.top;
     viewHeight = view.height;
@@ -281,7 +281,7 @@
   function place(next: RowLayout | null) {
     if (!next || next === placed || !shown || shown.layout === next || !scroller || !rowsEl) return;
     placed = next;
-    const { top, height } = readView(scroller, rowsEl);
+    const { top, height } = readView(scroller, rowsEl, shown.layout.total);
     wanted = keepPlace(shown, next, src, top, height);
     viewTop = wanted ?? top;
   }
@@ -302,12 +302,11 @@
       // A height measured below may bring this effect again before the one above and before the
       // height of all the rows is in the DOM: without it the browser would not scroll so far
       place(now);
-      const tall = `${now.total}px`;
-      if (rowsEl.style.height !== tall) rowsEl.style.height = tall;
       const changed = shown?.layout !== now;
+      if (changed) rowsEl.style.height = `${now.total}px`;
       shown = { layout: now, drawn: list };
       if (wanted !== null) {
-        const by = wanted - readView(scroller, rowsEl).top;
+        const by = wanted - readView(scroller, rowsEl, now.total).top;
         // A scroller may round where it is
         if (Math.abs(by) >= 1) scroller.scrollTop += by;
         wanted = null;
@@ -417,7 +416,7 @@
   // Scrolls until the row at a position is in sight
   function reveal(i: number) {
     if (!layout || !scroller || !rowsEl) return;
-    const view = readView(scroller, rowsEl);
+    const view = readView(scroller, rowsEl, shown?.layout.total);
     const over = layout.top(i) - view.top;
     const under = layout.top(i) + layout.height(i) - (view.top + view.height);
     if (over < 0) scroller.scrollTop += over;
@@ -573,7 +572,7 @@
     const rows = { count: src.count, row: rowAt, indexOf: (id: string) => src.indexOf(id) };
     const l = layout;
     if (l && scroller && rowsEl) {
-      const { scale } = readView(scroller, rowsEl);
+      const { scale } = readView(scroller, rowsEl, shown?.layout.total);
       return { ...rows, top: (i) => l.top(i) * scale, height: (i) => l.height(i) * scale };
     }
     const items = drawn.map((d) => els.get(d.id));

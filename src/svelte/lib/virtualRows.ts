@@ -286,11 +286,17 @@ export interface View {
   scale: number;
 }
 
-/** Reads the visible part of the scroller. rows is the element that holds the rows */
-export function readView(scroller: HTMLElement, rows: HTMLElement): View {
+/**
+ * Reads the visible part of the scroller. rows is the element that holds the rows, and own the height
+ * it was given, which tells the scale. It is read from the element when it is not known: a browser
+ * tells it in six digits, too few for a million px
+ */
+export function readView(
+  scroller: HTMLElement,
+  rows: HTMLElement,
+  own = Number.parseFloat(rows.style.height),
+): View {
   const box = rows.getBoundingClientRect();
-  // The rows' element has the height it was given, long enough to tell the scale exactly
-  const own = Number.parseFloat(rows.style.height);
   const scale = own > 0 && box.height > 0 ? box.height / own : 1;
   const page = scroller === document.scrollingElement;
   const top = page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop * scale;

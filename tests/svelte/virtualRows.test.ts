@@ -388,6 +388,14 @@ describe('readView', () => {
     expect(readView(scroller, rows)).toEqual({ top: 100, height: 198, scale: 0.5 });
   });
 
+  it('takes the height of the rows it is given, as a browser tells a long one in six digits', () => {
+    const rows = put(document.createElement('div'), new DOMRect(0, -2_800_000, 100, 2_800_028), 0);
+    rows.style.height = '2.80003e+06px';
+    const scroller = put(document.createElement('div'), new DOMRect(0, 0, 100, 280), 280);
+    expect(readView(scroller, rows, 2_800_028)).toEqual({ top: 2_800_000, height: 280, scale: 1 });
+    expect(readView(scroller, rows).top).not.toBe(2_800_000);
+  });
+
   it('takes the window for the page', () => {
     const rows = put(document.createElement('div'), new DOMRect(0, -300, 100, 1000), 1000);
     rows.style.height = '1000px';
