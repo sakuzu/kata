@@ -9,12 +9,17 @@ import type { TreeRowData, TreeSource } from '../../src/svelte/lib/treeRows.js';
 // told of a change of size. The rows start at the top of the scroller
 const dom = vi.hoisted(() => ({
   height: 0,
+  apart: 0,
   heights: new Map<string, number>(),
   watchers: [] as { changed: (els: HTMLElement[]) => void; els: Set<Element> }[],
 }));
 vi.mock('../../src/svelte/lib/virtualRows.js', async (load) => ({
   ...(await load<typeof import('../../src/svelte/lib/virtualRows.js')>()),
-  readView: (scroller: HTMLElement) => ({ top: scroller.scrollTop, height: dom.height, scale: 1 }),
+  readView: (scroller: HTMLElement, rows: HTMLElement) => {
+    // The scale is read from the two: they have to be the same whenever it is
+    if (`${rows.getAttribute('data-height')}px` !== rows.style.height) dom.apart++;
+    return { top: scroller.scrollTop, height: dom.height, scale: 1 };
+  },
   readHeight: (el: HTMLElement) =>
     dom.heights.get(el.querySelector('[data-node]')?.getAttribute('data-node') ?? '') ?? 28,
   watchSizes: (changed: (els: HTMLElement[]) => void) => {
@@ -1054,9 +1059,13 @@ describe('LayerTree with a source', () => {
     return { ...out, scroller, scroll, resize, give };
   }
 
-  afterEach(() => Reflect.deleteProperty(document, 'scrollingElement'));
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'scrollingElement');
+    expect(dom.apart).toBe(0);
+  });
   beforeEach(() => {
     dom.height = 280;
+    dom.apart = 0;
     dom.heights.clear();
     dom.watchers.length = 0;
   });
