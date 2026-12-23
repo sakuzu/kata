@@ -263,8 +263,8 @@
     const next = layout;
     untrack(() => {
       if (!next || !shown || shown.layout === next || !scroller || !rowsEl) return;
-      const top = readView(scroller, rowsEl).top;
-      wanted = keepPlace(shown, next, src, top);
+      const { top, height } = readView(scroller, rowsEl);
+      wanted = keepPlace(shown, next, src, top, height);
       viewTop = wanted ?? top;
     });
   });

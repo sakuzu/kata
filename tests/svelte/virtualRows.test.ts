@@ -167,12 +167,14 @@ describe('RowHeights', () => {
 });
 
 describe('keepPlace', () => {
+  // The height of the visible part: 20 rows
+  const SEEN = 400;
   const ids = Array.from({ length: 50 }, (_, i) => `l/r${i}`);
   const before = sourceOf(ids);
   const old = { layout: layoutOf(before, heights()), drawn: drawn(before, 0, 40) };
   const keep = (after: string[], top: number, h = heights()) => {
     const source = sourceOf(after);
-    return keepPlace(old, layoutOf(source, h), source, top);
+    return keepPlace(old, layoutOf(source, h), source, top, SEEN);
   };
 
   it('follows the row at the top when rows come or go before it', () => {
@@ -220,50 +222,56 @@ describe('keepPlace', () => {
       const rest = Array.from({ length: 200 }, (_, i) => `l/r${i}`).filter((s) => s !== 'l/r10');
       return sourceOf(rest.toSpliced(at, 0, ...group));
     };
-    for (const children of [2, 5, 20])
+    for (const children of [2, 5, 18])
       for (const to of [0, 9, 11, 12, 199]) {
         const was = tree(children, 10);
         const from = { layout: layoutOf(was, heights()), drawn: drawn(was, 0, 40) };
         const now = tree(children, to);
-        expect(keepPlace(from, layoutOf(now, heights()), now, 205)).toBeNull();
+        expect(keepPlace(from, layoutOf(now, heights()), now, 205, SEEN)).toBeNull();
       }
   });
 
-  it('tells a long open group that was moved from the rows above it that were', () => {
-    // An open group of 60 children, the group before it (open, 20 children) and 3 rows between
-    const inside = (id: string, n: number) => [
-      `l/${id}`,
-      ...Array.from({ length: n }, (_, i) => `${id}/${id}c${i}`),
-    ];
-    const long = inside('g', 60);
-    const block = inside('b', 20);
-    const r = (from: number, to: number) => ids.slice(from, to);
-    const was = sourceOf([...r(0, 10), ...block, ...r(10, 13), ...long, ...r(13, 50)]);
-    const top = was.indexOf('g');
-    const from = {
-      layout: layoutOf(was, heights()),
-      drawn: drawn(was, top - OVERSCAN - 12, top + 31),
-    };
-    const keeps = (after: string[]) => {
-      const now = sourceOf(after);
-      return keepPlace(from, layoutOf(now, heights()), now, top * 20 + 5);
-    };
-    // The rows above it go to the end: it is followed
-    const far = [...r(0, 10), ...r(10, 13), ...long, ...r(13, 50), ...block];
-    expect(keeps(far)).toBe((top - 21) * 20 + 5);
+  // An open group and its children
+  const open = (id: string, n: number) => [
+    `l/${id}`,
+    ...Array.from({ length: n }, (_, i) => `${id}/${id}c${i}`),
+  ];
+  // Where the visible part starts, in rows, when a row was at its top (null: the scroller stays)
+  const topAfter = (was: string[], after: string[], id: string) => {
+    const a = sourceOf(was);
+    const b = sourceOf(after);
+    const at = a.indexOf(id);
+    const from = { layout: layoutOf(a, heights()), drawn: drawn(a, at - OVERSCAN, at + 31) };
+    const top = keepPlace(from, layoutOf(b, heights()), b, at * 20 + 5, SEEN);
+    return top === null ? null : (top - 5) / 20;
+  };
+  const r = (from: number, to: number) => ids.slice(from, to);
+
+  it('follows an open group that fills the visible part, whichever one was moved', () => {
+    const long = open('g', 60);
+    const block = open('b', 20);
+    const was = [...r(0, 10), ...block, ...r(10, 13), ...long, ...r(13, 50)];
+    // The group before it goes to the end, and so does the row right before it
+    expect(topAfter(was, [...r(0, 13), ...long, ...r(13, 50), ...block], 'g')).toBe(13);
     const one = [...r(0, 10), ...block, ...r(10, 12), ...long, ...r(13, 50), 'l/r12'];
-    expect(keeps(one)).toBe((top - 1) * 20 + 5);
-    // It goes itself, to the front and past the rows after it, of which none is drawn
-    expect(keeps([...long, ...r(0, 10), ...block, ...r(10, 50)])).toBeNull();
-    const many = Array.from({ length: 500 }, (_, i) => `l/s${i}`);
-    expect(keeps([...r(0, 10), ...block, ...r(10, 13), ...many, ...long])).toBe(
-      (top + 500) * 20 + 5,
-    );
-    const wasLong = sourceOf([...r(0, 13), ...long, ...many]);
-    const at = wasLong.indexOf('g');
-    const now = sourceOf([...r(0, 13), ...many, ...long]);
-    const all = { layout: layoutOf(wasLong, heights()), drawn: drawn(wasLong, at - 10, at + 31) };
-    expect(keepPlace(all, layoutOf(now, heights()), now, at * 20 + 5)).toBeNull();
+    expect(topAfter(was, one, 'g')).toBe(33);
+    // It goes itself: what is seen stays in its place
+    expect(topAfter(was, [...r(0, 10), ...block, ...r(10, 50), ...long], 'g')).toBe(71);
+    // A row from above goes into it
+    const into = ['l/g', 'g/r2', ...long.slice(1)];
+    expect(topAfter([...r(0, 13), ...long], [...r(0, 2), ...r(3, 13), ...into], 'g')).toBe(12);
+  });
+
+  it('follows the row at the top when a long group comes in right above it', () => {
+    const block = open('b', 60);
+    const was = [...r(0, 50), ...block];
+    expect(topAfter(was, [...r(0, 15), ...block, ...r(15, 50)], 'r15')).toBe(76);
+  });
+
+  it('stays when the row at the top was moved and other rows came in with it', () => {
+    const rest = ids.filter((s) => s !== 'l/r20');
+    for (const at of [2, 12, 35])
+      expect(topAfter(ids, ['l/n', ...rest.toSpliced(at, 0, 'l/r20')], 'r20')).toBeNull();
   });
 
   it('keeps what comes after the list when the list is above the visible part', () => {

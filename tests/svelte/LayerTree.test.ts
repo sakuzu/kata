@@ -1412,6 +1412,23 @@ describe('LayerTree with a source', () => {
     );
   });
 
+  it('goes on dragging the last row while the source has fewer rows than it told', async () => {
+    const onmove = vi.fn();
+    const live = ids(8);
+    const { container, scroller } = mount(sourceOf(live), { onmove });
+    await settle();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, -scroller.scrollTop, 300, 280),
+    );
+    const last = live.length;
+    await fireEvent.pointerDown(row(container, live[last - 1]), init(100, 28 * last + 14));
+    await fireEvent.pointerMove(window, init(200, 28 * 3 + 2));
+    live.splice(0, 1);
+    await fireEvent.pointerMove(window, init(200, 28 * 3 + 3));
+    await fireEvent.pointerUp(window, init(200, 28 * 3 + 3));
+    expect(onmove).toHaveBeenCalledOnce();
+  });
+
   it('scrolls by itself only: the focus it gives does not', async () => {
     const { container, give } = mount(sourceOf(ids(100)));
     await settle();
