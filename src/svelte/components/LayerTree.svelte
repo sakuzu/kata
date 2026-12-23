@@ -277,14 +277,17 @@
   });
 
   // Before a new layout is drawn: where to scroll so that what is seen stays, and the rows there
+  let placed: RowLayout | null = null;
+  function place(next: RowLayout | null) {
+    if (!next || next === placed || !shown || shown.layout === next || !scroller || !rowsEl) return;
+    placed = next;
+    const { top, height } = readView(scroller, rowsEl);
+    wanted = keepPlace(shown, next, src, top, height);
+    viewTop = wanted ?? top;
+  }
   $effect.pre(() => {
     const next = layout;
-    untrack(() => {
-      if (!next || !shown || shown.layout === next || !scroller || !rowsEl) return;
-      const { top, height } = readView(scroller, rowsEl);
-      wanted = keepPlace(shown, next, src, top, height);
-      viewTop = wanted ?? top;
-    });
+    untrack(() => place(next));
   });
   // Once they are in the DOM: scroll there, and measure the rows that are new
   $effect(() => {
@@ -296,6 +299,8 @@
         wanted = null;
         return;
       }
+      // A height measured below may bring this effect again before the one above
+      place(now);
       const changed = shown?.layout !== now;
       shown = { layout: now, drawn: list };
       if (wanted !== null) {

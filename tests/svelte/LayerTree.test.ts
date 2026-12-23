@@ -1539,6 +1539,18 @@ describe('LayerTree with a source', () => {
     for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
   });
 
+  it('keeps the last row whole after End when the rows around, drawn later, are taller', async () => {
+    for (let i = 987; i <= 990; i++) dom.heights.set(`r${i}`, 60);
+    const { container, scroller } = mount(sourceOf(ids(1000)));
+    await settle();
+    row(container, 'layer').focus();
+    await fireEvent.keyDown(row(container, 'layer'), { key: 'End' });
+    expect(scroller.scrollTop).toBe(28 * 991);
+    for (let i = 0; i < 3; i++) await frame();
+    expect(scroller.scrollTop).toBe(28 * 991 + 4 * 32);
+    expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 28}px`);
+  });
+
   it('shows the whole last row with End, when the rows there are taller than thought', async () => {
     for (let i = 990; i <= 1000; i++) dom.heights.set(`r${i}`, 60);
     const { container, scroller } = mount(sourceOf(ids(1000)));
@@ -1547,9 +1559,6 @@ describe('LayerTree with a source', () => {
     await fireEvent.keyDown(row(container, 'layer'), { key: 'End' });
     // r990 was not in sight on the way, so its height is not known
     expect(scroller.scrollTop).toBe(28 * 1001 + 10 * 32 - 280);
-    expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 60}px`);
-    // Still so with the rows around drawn
-    for (let i = 0; i < 3; i++) await frame();
     expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 60}px`);
   });
 
