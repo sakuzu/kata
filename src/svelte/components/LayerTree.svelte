@@ -305,7 +305,7 @@
       const changed = shown?.layout !== now;
       if (changed) {
         rowsEl.style.height = `${now.total}px`;
-        rowsEl.dataset.height = String(now.total);
+        rowsEl.setAttribute('data-height', String(now.total));
       }
       shown = { layout: now, drawn: list };
       if (wanted !== null) {

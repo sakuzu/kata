@@ -293,7 +293,7 @@ export interface View {
  */
 export function readView(scroller: HTMLElement, rows: HTMLElement): View {
   const box = rows.getBoundingClientRect();
-  const own = Number(rows.dataset.height);
+  const own = Number(rows.getAttribute('data-height'));
   const scale = own > 0 && box.height > 0 ? box.height / own : 1;
   const page = scroller === document.scrollingElement;
   const top = page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop * scale;

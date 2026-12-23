@@ -381,7 +381,7 @@ describe('readView', () => {
 
   it('tells where the scroller is in the px of the rows, also when all is scaled', () => {
     const rows = document.createElement('div');
-    rows.dataset.height = '1000';
+    rows.setAttribute('data-height', '1000');
     // At half its size: 1px of border, and 100px of the rows above the visible part
     put(rows, new DOMRect(0, 0.5, 100, 500), 1000);
     const scroller = put(document.createElement('div'), new DOMRect(0, 50, 100, 100), 198, 1);
@@ -391,14 +391,14 @@ describe('readView', () => {
   it('takes the exact height of the rows, as a browser tells a long one in six digits', () => {
     const rows = put(document.createElement('div'), new DOMRect(0, -2_800_000, 100, 2_800_028), 0);
     rows.style.height = '2.80003e+06px';
-    rows.dataset.height = '2800028';
+    rows.setAttribute('data-height', '2800028');
     const scroller = put(document.createElement('div'), new DOMRect(0, 0, 100, 280), 280);
     expect(readView(scroller, rows)).toEqual({ top: 2_800_000, height: 280, scale: 1 });
   });
 
   it('takes the window for the page', () => {
     const rows = put(document.createElement('div'), new DOMRect(0, -300, 100, 1000), 1000);
-    rows.dataset.height = '1000';
+    rows.setAttribute('data-height', '1000');
     const page = put(document.createElement('div'), new DOMRect(0, -400, 100, 2000), 700);
     // jsdom has no scrollingElement
     Object.defineProperty(document, 'scrollingElement', { value: page, configurable: true });
