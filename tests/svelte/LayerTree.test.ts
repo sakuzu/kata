@@ -1007,6 +1007,23 @@ describe('LayerTree with a source', () => {
     await new Promise((r) => requestAnimationFrame(r));
     await settle();
   };
+  // As the browser holds a scroller 280px high in the height of the rows, which jsdom does not
+  function hold(container: HTMLElement, scroller: HTMLElement) {
+    let top = scroller.scrollTop;
+    const held = (v: number) => {
+      const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
+      return Math.max(0, Math.min(v, Number.parseFloat(rows?.style.height ?? '0') - 280));
+    };
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => {
+        top = held(top);
+        return top;
+      },
+      set: (v: number) => {
+        top = held(v);
+      },
+    });
+  }
   // A tree in a scroller 280px high (10 rows)
   function mount(source: TreeSource, props: Record<string, unknown> = {}) {
     const scroller = document.createElement('div');
@@ -1102,17 +1119,7 @@ describe('LayerTree with a source', () => {
   it('draws the rows in sight at once when the rows end above where the view was', async () => {
     const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)));
     await settle();
-    // As the browser holds the scroller in the height of the rows
-    let top = 0;
-    Object.defineProperty(scroller, 'scrollTop', {
-      get: () => {
-        const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
-        return Math.min(top, Math.max(0, Number.parseFloat(rows?.style.height ?? '0') - 280));
-      },
-      set: (v: number) => {
-        top = v;
-      },
-    });
+    hold(container, scroller);
     await scroll(28 * 991);
     // The row at the top of the view goes too
     await give(sourceOf(ids(1000).filter((_, i) => i < 899 || i > 991)));
@@ -1543,6 +1550,7 @@ describe('LayerTree with a source', () => {
     for (let i = 987; i <= 990; i++) dom.heights.set(`r${i}`, 60);
     const { container, scroller } = mount(sourceOf(ids(1000)));
     await settle();
+    hold(container, scroller);
     row(container, 'layer').focus();
     await fireEvent.keyDown(row(container, 'layer'), { key: 'End' });
     expect(scroller.scrollTop).toBe(28 * 991);

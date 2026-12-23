@@ -145,6 +145,39 @@ test.describe('many rows', () => {
     expect(after.y - last.y - last.height).toBeLessThan(30);
   });
 
+  test('the last row stays whole after End when the rows above those in sight are taller', async ({
+    page,
+  }) => {
+    const t = tree(page);
+    // Nothing after the tree, so that the end of the rows is the end of the scroller
+    const alone = () =>
+      t.evaluate((el) => {
+        let up: Element | null = el;
+        for (; up && !up.matches('section[data-role="panel"] > .scroll'); up = up.parentElement)
+          for (let next = up.nextElementSibling; next; next = next.nextElementSibling)
+            (next as HTMLElement).style.display = 'none';
+      });
+    const end = async () => {
+      await alone();
+      await rowOf(t, 'shop-5').focus();
+      await page.keyboard.press('End');
+      await expect(rowOf(t, 'note-3')).toBeFocused();
+      await page.waitForTimeout(200);
+    };
+    await end();
+    const first = Number((await inSight(page)).ids[0]?.split('-')[1]);
+    await page.reload({ waitUntil: 'networkidle' });
+    const above = Array.from({ length: 6 }, (_, i) => `[data-id="shop-${first - 1 - i}"]`);
+    await page.addStyleTag({ content: `:is(${above.join()}) { min-height: 60px; }` });
+    await end();
+    const taller = await t.locator(`[data-id="shop-${first - 1}"]`).boundingBox();
+    expect(taller?.height).toBeGreaterThanOrEqual(60);
+    const last = await rowOf(t, 'note-3').boundingBox();
+    const box = await panel(page).boundingBox();
+    if (!last || !box) throw new Error('no box');
+    expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  });
+
   test('what is seen stays when rows come in at the front and a row above it grows', async ({
     page,
   }) => {

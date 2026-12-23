@@ -299,8 +299,11 @@
         wanted = null;
         return;
       }
-      // A height measured below may bring this effect again before the one above
+      // A height measured below may bring this effect again before the one above and before the
+      // height of all the rows is in the DOM: without it the browser would not scroll so far
       place(now);
+      const tall = `${now.total}px`;
+      if (rowsEl.style.height !== tall) rowsEl.style.height = tall;
       const changed = shown?.layout !== now;
       shown = { layout: now, drawn: list };
       if (wanted !== null) {
