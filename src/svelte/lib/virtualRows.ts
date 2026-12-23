@@ -213,16 +213,18 @@ function rowOf(source: TreeSource, id: string) {
 // in their old order only without it. An open sibling counts once, however many of its rows are
 // drawn, and one that has another parent now tells nothing. When all that is seen, from the top to
 // the bottom of the visible part, is the row and what is inside it, it does not matter which one
-// moved: what is seen stays in its place when the row is followed
+// moved: what is seen stays in its place when the row is followed. That is known only when the first
+// and the last row seen are both drawn
 function wasMoved(
   drawn: readonly DrawnRow[],
   row: DrawnRow,
+  first: number,
   last: number,
   source: TreeSource,
 ): boolean {
   const byId = new Map(drawn.map((d) => [d.id, d]));
   const siblings = new Set<string>();
-  let alone = last < Infinity && row.at <= last;
+  let alone = row.at === first && drawn.some((d) => d.at === last);
   for (const d of drawn) {
     const sibling = childOf(row.parentId, d, byId, source);
     if (sibling !== row.id && d.at > row.at && d.at <= last) alone = false;
@@ -266,7 +268,7 @@ export function keepPlace(
   if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
   // The last visible row; none when what comes after the list is in sight
   const last = top + height > old.layout.total ? Infinity : lastSeen(old.layout, top, height);
-  if (wasMoved(old.drawn, row, last, source)) return null;
+  if (wasMoved(old.drawn, row, at, last, source)) return null;
   return layout.top(now) + top - old.layout.top(row.at);
 }
 

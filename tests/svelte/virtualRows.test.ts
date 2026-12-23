@@ -327,11 +327,13 @@ describe('keepPlace', () => {
   });
 
   it('ends when two groups change places in depth, with the one around not drawn', () => {
-    const inside = (id: string) => Array.from({ length: 15 }, (_, i) => `${id}/${id}c${i}`);
-    const was = [...r(0, 20), 'l/q', ...inside('q'), 'q/p', ...inside('p'), ...r(20, 50)];
-    const after = [...r(0, 20), 'l/p', ...inside('p'), 'p/q', ...inside('q'), ...r(20, 50)];
+    const inside = (id: string, n: number) =>
+      Array.from({ length: n }, (_, i) => `${id}/${id}c${i}`);
+    const [p, q] = [inside('p', 5), inside('q', 15)];
+    const was = [...r(0, 20), 'l/q', ...q, 'q/p', ...p, ...r(20, 50)];
+    const after = [...r(0, 20), 'l/p', ...p, 'p/q', ...q, ...r(20, 50)];
     // The row p is drawn, and its parent q is not
-    expect(topAfter(was, after, 'r20')).toBe(52);
+    expect(topAfter(was, after, 'r20')).toBe(42);
   });
 
   it('ends while the source tells the place a row had before', () => {
@@ -348,12 +350,17 @@ describe('keepPlace', () => {
     ]);
   });
 
-  it('stays when the nearest row drawn is below the visible part and was moved', () => {
+  it('stays when the nearest row drawn was moved, and the visible part is past the rows drawn', () => {
     const long = Array.from({ length: 500 }, (_, i) => `l/r${i}`);
     const was = sourceOf(long);
-    const now = sourceOf(long.filter((s) => s !== 'l/r90').toSpliced(400, 0, 'l/r90'));
     const from = { layout: layoutOf(was, heights()), drawn: drawn(was, 90, 131) };
-    expect(keepPlace(from, layoutOf(now, heights()), now, 40 * 20, SEEN)).toBeNull();
+    const keptAt = (id: string, to: number, top: number) => {
+      const now = sourceOf(long.filter((s) => s !== id).toSpliced(to, 0, id));
+      return keepPlace(from, layoutOf(now, heights()), now, top * 20, SEEN);
+    };
+    expect(keptAt('l/r90', 400, 40)).toBeNull();
+    expect(keptAt('l/r130', 20, 180)).toBeNull();
+    expect(keptAt('l/r130', 20, 130)).toBeNull();
   });
 
   it('keeps what comes after the list when the list is above the visible part', () => {
