@@ -203,9 +203,11 @@
   // The visible part of the scroller, in the rows' px
   let viewTop = $state(0);
   let viewHeight = $state(0);
-  // How many rows are drawn around the visible ones: none in the frame where the visible ones are
-  // all new (a jump), so that it draws no more than what is seen; the next frame draws the others
+  // How many rows are drawn around the visible ones: none in a frame where the visible ones are all
+  // new (a jump), so that it draws no more than what is seen. The others are drawn once a frame has
+  // passed without a jump
   let around = $state(OVERSCAN);
+  let jumped = false;
   const range = $derived(layout ? rangeOf(layout, viewTop, viewHeight, around) : [0, src.count]);
   // Numbers, so that the rows are read again only when one of them changes
   const start = $derived(range[0]);
@@ -241,7 +243,8 @@
   // Where the visible part is to start once the rows of a new layout are in the DOM
   let wanted: number | null = null;
 
-  function look() {
+  // framed: in a frame of its own, the only one that draws the rows around again after a jump
+  function look(framed = false) {
     if (!scroller || !rowsEl) return;
     const view = readView(scroller, rowsEl);
     const [from, to] = [start, end];
@@ -249,9 +252,14 @@
     viewHeight = view.height;
     if (!layout) return;
     const [first, last] = rangeOf(layout, view.top, view.height, 0);
-    const jumped = first < last && (last <= from || first >= to);
-    around = jumped ? 0 : OVERSCAN;
-    if (jumped) later();
+    if (first < last && (last <= from || first >= to)) {
+      around = 0;
+      jumped = true;
+      later();
+    } else if (framed && jumped) {
+      jumped = false;
+      later();
+    } else if (framed) around = OVERSCAN;
   }
 
   // A row with the focus that a new source moves loses it, as its element is moved: it gets it back
@@ -288,12 +296,16 @@
         wanted = null;
         return;
       }
+      const changed = shown?.layout !== now;
       shown = { layout: now, drawn: list };
       if (wanted !== null) {
         const by = wanted - readView(scroller, rowsEl).top;
         // A scroller may round where it is
         if (Math.abs(by) >= 1) scroller.scrollTop += by;
         wanted = null;
+        look();
+      } else if (changed && viewTop + viewHeight > now.total) {
+        // The rows end before the bottom of the view: the browser may have scrolled back
         look();
       }
       const fresh: [string, number][] = [];
@@ -330,7 +342,7 @@
       for (const el of unwatched) rowSizes.observe(el);
       unwatched.clear();
       if (resized) watchAround();
-      look();
+      look(true);
     });
   }
   // The scroller, what is between it and the rows, and what is above the rows in each of them now:

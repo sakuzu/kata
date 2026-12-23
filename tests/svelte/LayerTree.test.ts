@@ -1016,7 +1016,8 @@ describe('LayerTree with a source', () => {
     const scroll = async (top: number) => {
       scroller.scrollTop = top;
       await fireEvent.scroll(scroller);
-      // The rows in sight, then those around them when it was a jump
+      // The rows in sight, then those around them once a frame has passed after a jump
+      await frame();
       await frame();
       await frame();
     };
@@ -1058,7 +1059,7 @@ describe('LayerTree with a source', () => {
     expect(drawn(container).at(-1)).toBe('r100000');
   });
 
-  it('draws only the rows in sight after a jump, and those around them in the next frame', async () => {
+  it('draws only the rows in sight after a jump, and those around them later', async () => {
     const { container, scroller } = mount(sourceOf(ids(1000)));
     await settle();
     await frame();
@@ -1070,6 +1071,13 @@ describe('LayerTree with a source', () => {
     await scroll(28 * 500);
     expect(drawn(container)[0]).toBe('r500');
     expect(drawn(container)).toHaveLength(11);
+    // Jumps in every frame draw no rows around
+    await scroll(28 * 700);
+    expect(drawn(container)).toHaveLength(11);
+    await scroll(28 * 500);
+    expect(drawn(container)).toHaveLength(11);
+    await frame();
+    expect(drawn(container)).toHaveLength(11);
     await frame();
     expect(drawn(container)[0]).toBe('r496');
     expect(drawn(container)).toHaveLength(19);
@@ -1077,6 +1085,50 @@ describe('LayerTree with a source', () => {
     await scroll(28 * 505);
     expect(drawn(container)[0]).toBe('r501');
     expect(drawn(container)).toHaveLength(19);
+  });
+
+  it('draws only the rows in sight when a key jumps', async () => {
+    const { container } = mount(sourceOf(ids(1000)));
+    await settle();
+    await frame();
+    row(container, 'layer').focus();
+    await fireEvent.keyDown(document.activeElement as Element, { key: 'End' });
+    await settle();
+    expect(drawn(container)).toEqual(ids(1000).slice(-10));
+    for (let i = 0; i < 3; i++) await frame();
+    expect(drawn(container)).toEqual(ids(1000).slice(-14));
+  });
+
+  it('draws the rows in sight at once when the rows end above where the view was', async () => {
+    const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)));
+    await settle();
+    // As the browser holds the scroller in the height of the rows
+    let top = 0;
+    Object.defineProperty(scroller, 'scrollTop', {
+      get: () => {
+        const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
+        return Math.min(top, Math.max(0, Number.parseFloat(rows?.style.height ?? '0') - 280));
+      },
+      set: (v: number) => {
+        top = v;
+      },
+    });
+    await scroll(28 * 991);
+    // The row at the top of the view goes too
+    await give(sourceOf(ids(1000).filter((_, i) => i < 899 || i > 991)));
+    expect(drawn(container)).toEqual(expect.arrayContaining(ids(899).slice(-2)));
+  });
+
+  it('asks for no more frames for a source without rows', async () => {
+    mount({ count: 0, rows: () => [], indexOf: () => -1 });
+    await settle();
+    await frame();
+    await frame();
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    await frame();
+    await frame();
+    expect(asked).toHaveBeenCalledTimes(2);
+    asked.mockRestore();
   });
 
   it('asks for no more frames after a jump to where the source has no rows', async () => {
@@ -1401,6 +1453,7 @@ describe('LayerTree with a source', () => {
     await fireEvent.scroll(window);
     await frame();
     await frame();
+    await frame();
     expect(drawn(container)[0]).toBe('r496');
   });
 
@@ -1492,7 +1545,12 @@ describe('LayerTree with a source', () => {
     await settle();
     row(container, 'layer').focus();
     await fireEvent.keyDown(row(container, 'layer'), { key: 'End' });
-    expect(scroller.scrollTop).toBe(28 * 1001 + 11 * 32 - 280);
+    // r990 was not in sight on the way, so its height is not known
+    expect(scroller.scrollTop).toBe(28 * 1001 + 10 * 32 - 280);
+    expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 60}px`);
+    // Still so with the rows around drawn
+    for (let i = 0; i < 3; i++) await frame();
+    expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 60}px`);
   });
 
   it.each([
