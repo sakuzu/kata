@@ -1068,6 +1068,7 @@ describe('LayerTree with a source', () => {
     expect(drawn(container)).toEqual(['layer', ...ids(14)]);
     const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
     expect(rows?.style.height).toBe(`${100_001 * 28}px`);
+    expect(rows?.dataset.height).toBe(`${100_001 * 28}`);
     await scroll(28 * 50_000);
     expect(drawn(container)).toHaveLength(19);
     expect(drawn(container)[0]).toBe('r49996');
@@ -1556,6 +1557,9 @@ describe('LayerTree with a source', () => {
     expect(scroller.scrollTop).toBe(28 * 991);
     for (let i = 0; i < 3; i++) await frame();
     expect(scroller.scrollTop).toBe(28 * 991 + 4 * 32);
+    const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
+    expect(rows?.style.height).toBe(`${28 * 1001 + 4 * 32}px`);
+    expect(rows?.dataset.height).toBe(`${28 * 1001 + 4 * 32}`);
     expect(topOf(container, 'r1000')).toBe(`${scroller.scrollTop + 280 - 28}px`);
   });
 
