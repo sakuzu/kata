@@ -119,7 +119,7 @@ row opens when the source says so.
 
 `scroller` is the element around the tree that scrolls it, such as the
 one a [Panel](../components/panel.md) gives with `bind:scroller`. With it
-only the rows in sight and ten before and after them are in the DOM;
+only the rows in sight and four before and after them are in the DOM;
 without it all of them are, so show the tree once the element is there.
 The tree is as tall as all its rows, and what comes after it in the
 scroller follows its last row. The row with the focus, the one being

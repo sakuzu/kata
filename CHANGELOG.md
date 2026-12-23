@@ -16,7 +16,7 @@ a row by its grip only.
   which rows are selected and open; `onselect` then gets the row pressed
   and the keys held only.
 - Added: `scroller` on LayerTree, the element that scrolls the tree. With
-  it only the rows in sight and ten before and after them are in the DOM,
+  it only the rows in sight and four before and after them are in the DOM,
   the keys and a drag reach the others by position, and what is seen
   stays in its place when rows above it come, go or change their height.
 - Added: `scroller` on Panel (bindable), the element that scrolls its

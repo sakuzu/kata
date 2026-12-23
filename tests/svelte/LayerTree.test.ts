@@ -1016,6 +1016,8 @@ describe('LayerTree with a source', () => {
     const scroll = async (top: number) => {
       scroller.scrollTop = top;
       await fireEvent.scroll(scroller);
+      // The rows in sight, then those around them when it was a jump
+      await frame();
       await frame();
     };
     // As the browser tells of a change of the height of a row
@@ -1041,26 +1043,61 @@ describe('LayerTree with a source', () => {
     dom.watchers.length = 0;
   });
 
-  it('draws the rows in sight and ten around them, in the height of all the rows', async () => {
+  it('draws the rows in sight and four around them, in the height of all the rows', async () => {
     const { container, scroll } = mount(sourceOf(ids(100_000)));
     await settle();
-    // 11 in sight (the last one partly) and 10 after them
-    expect(drawn(container)).toEqual(['layer', ...ids(20)]);
+    // 11 in sight (the last one partly) and 4 after them
+    expect(drawn(container)).toEqual(['layer', ...ids(14)]);
     const rows = container.querySelector<HTMLElement>('[data-row]')?.parentElement;
     expect(rows?.style.height).toBe(`${100_001 * 28}px`);
     await scroll(28 * 50_000);
-    expect(drawn(container)).toHaveLength(31);
-    expect(drawn(container)[0]).toBe('r49990');
+    expect(drawn(container)).toHaveLength(19);
+    expect(drawn(container)[0]).toBe('r49996');
     expect(topOf(container, 'r50000')).toBe(`${28 * 50_000}px`);
     await scroll(28 * 100_001 - 280);
     expect(drawn(container).at(-1)).toBe('r100000');
   });
 
-  it('draws 50 rows and ten more while the scroller has no height, and all without one', async () => {
+  it('draws only the rows in sight after a jump, and those around them in the next frame', async () => {
+    const { container, scroller } = mount(sourceOf(ids(1000)));
+    await settle();
+    await frame();
+    const scroll = async (top: number) => {
+      scroller.scrollTop = top;
+      await fireEvent.scroll(scroller);
+      await frame();
+    };
+    await scroll(28 * 500);
+    expect(drawn(container)[0]).toBe('r500');
+    expect(drawn(container)).toHaveLength(11);
+    await frame();
+    expect(drawn(container)[0]).toBe('r496');
+    expect(drawn(container)).toHaveLength(19);
+    // Not a jump: some of the rows in sight were there
+    await scroll(28 * 505);
+    expect(drawn(container)[0]).toBe('r501');
+    expect(drawn(container)).toHaveLength(19);
+  });
+
+  it('asks for no more frames after a jump to where the source has no rows', async () => {
+    const { container, scroll } = mount(sourceOf(ids(1000), { there: 510 }));
+    await settle();
+    await scroll(28 * 900);
+    expect(drawn(container)).toEqual([]);
+    await frame();
+    const asked = vi.spyOn(window, 'requestAnimationFrame');
+    await frame();
+    await frame();
+    // Those of frame() only
+    expect(asked).toHaveBeenCalledTimes(2);
+    asked.mockRestore();
+  });
+
+  it('draws 50 rows and four more while the scroller has no height, and all without one', async () => {
     dom.height = 0;
     const { container, unmount } = mount(sourceOf(ids(1000)));
     await settle();
-    expect(drawn(container)).toHaveLength(60);
+    expect(drawn(container)).toHaveLength(54);
     unmount();
     const all = render(LayerTree, { source: sourceOf(ids(200)), label: 'Layers' });
     expect(drawn(all.container)).toHaveLength(201);
@@ -1183,7 +1220,7 @@ describe('LayerTree with a source', () => {
     expect(drawn(container)).not.toContain('r2');
     expect(topOf(container, 'r500')).toBe(`${28 * 500 + 32}px`);
     // A row above the visible part grows: what is seen stays in its place
-    await resize('r495', 48);
+    await resize('r497', 48);
     expect(topOf(container, 'r500')).toBe(`${28 * 500 + 52}px`);
     expect(scroller.scrollTop).toBe(28 * 500 + 52);
     // One in sight grows: the scroller stays
@@ -1225,10 +1262,13 @@ describe('LayerTree with a source', () => {
     const onselect = vi.fn();
     const { container, scroller, scroll, give } = mount(sourceOf(ids(1000)), { onmove, onselect });
     await settle();
-    // jsdom lays nothing out: the first row is where the scroller put it
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(0, -scroller.scrollTop, 300, 280),
-    );
+    // jsdom lays nothing out: the first row is where the scroller put it, and the scroller
+    // stays, so that the pointer is not at its edge
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(0, this === scroller ? 0 : -scroller.scrollTop, 300, 280);
+    });
     await fireEvent.pointerDown(row(container, 'r1'), init(100, 42));
     await fireEvent.pointerMove(window, init(200, 140));
     await scroll(28 * 800);
@@ -1286,7 +1326,7 @@ describe('LayerTree with a source', () => {
     await settle();
     expect(queryByRole('textbox')).toBeNull();
     await scroll(28 * 500);
-    expect(drawn(container)[0]).toBe('r491');
+    expect(drawn(container)[0]).toBe('r497');
   });
 
   it('draws only the rows in sight of nodes too, with a scroller', async () => {
@@ -1298,7 +1338,7 @@ describe('LayerTree with a source', () => {
       props: { nodes: ids(1000).map((id) => leaf(id)), label: 'Layers', scroller, onselect },
     });
     await settle();
-    expect(drawn(container)).toEqual(ids(21));
+    expect(drawn(container)).toEqual(ids(15));
     await fireEvent.click(row(container, 'r2'));
     scroller.scrollTop = 28 * 500;
     await fireEvent.scroll(scroller);
@@ -1318,7 +1358,7 @@ describe('LayerTree with a source', () => {
     dom.height = 560;
     watcher()?.changed([scroller]);
     await frame();
-    expect(drawn(container)).toHaveLength(31);
+    expect(drawn(container)).toHaveLength(25);
     // Watched again after a row changed its height
     await resize('r2', 60);
     expect(watcher()).toBeUndefined();
@@ -1339,7 +1379,7 @@ describe('LayerTree with a source', () => {
     await rerender({ scroller });
     await settle();
     await frame();
-    expect(drawn(container)).toHaveLength(21);
+    expect(drawn(container)).toHaveLength(15);
     const off = vi.spyOn(scroller, 'removeEventListener');
     unmount();
     expect(off).toHaveBeenCalledWith('scroll', expect.any(Function));
@@ -1360,7 +1400,8 @@ describe('LayerTree with a source', () => {
     page.scrollTop = 28 * 500;
     await fireEvent.scroll(window);
     await frame();
-    expect(drawn(container)[0]).toBe('r490');
+    await frame();
+    expect(drawn(container)[0]).toBe('r496');
   });
 
   it('leaves the focus where the application put it with a new source', async () => {

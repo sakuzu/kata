@@ -41,6 +41,7 @@
     type DrawnRow,
     keepPlace,
     layoutOf,
+    OVERSCAN,
     type RowLayout,
     RowHeights,
     rangeOf,
@@ -202,7 +203,10 @@
   // The visible part of the scroller, in the rows' px
   let viewTop = $state(0);
   let viewHeight = $state(0);
-  const range = $derived(layout ? rangeOf(layout, viewTop, viewHeight) : [0, src.count]);
+  // How many rows are drawn around the visible ones: none in the frame where the visible ones are
+  // all new (a jump), so that it draws no more than what is seen; the next frame draws the others
+  let around = $state(OVERSCAN);
+  const range = $derived(layout ? rangeOf(layout, viewTop, viewHeight, around) : [0, src.count]);
   // Numbers, so that the rows are read again only when one of them changes
   const start = $derived(range[0]);
   const end = $derived(range[1]);
@@ -240,8 +244,14 @@
   function look() {
     if (!scroller || !rowsEl) return;
     const view = readView(scroller, rowsEl);
+    const [from, to] = [start, end];
     viewTop = view.top;
     viewHeight = view.height;
+    if (!layout) return;
+    const [first, last] = rangeOf(layout, view.top, view.height, 0);
+    const jumped = first < last && (last <= from || first >= to);
+    around = jumped ? 0 : OVERSCAN;
+    if (jumped) later();
   }
 
   // A row with the focus that a new source moves loses it, as its element is moved: it gets it back
@@ -306,12 +316,12 @@
     if (!heights.measure(rows)) return;
     // The elements around the rows grow with them: they are watched again in the next frame
     viewSizes.disconnect();
-    around = true;
+    resized = true;
     known = heights.now;
     later();
   });
   const viewSizes = watchSizes(() => later());
-  let around = false;
+  let resized = false;
   let frame = 0;
   function later() {
     if (frame) return;
@@ -319,14 +329,14 @@
       frame = 0;
       for (const el of unwatched) rowSizes.observe(el);
       unwatched.clear();
-      if (around) watchAround();
+      if (resized) watchAround();
       look();
     });
   }
   // The scroller, what is between it and the rows, and what is above the rows in each of them now:
   // a change of their sizes may move the rows in the scroller
   function watchAround() {
-    around = false;
+    resized = false;
     if (!scroller) return;
     viewSizes.observe(scroller);
     for (let el: Element | null | undefined = rowsEl; el && el !== scroller; el = el.parentElement) {

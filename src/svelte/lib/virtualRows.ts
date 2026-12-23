@@ -12,7 +12,7 @@
 import type { TreeSource } from './treeRows.js';
 
 /** How many rows are drawn before and after the visible ones */
-export const OVERSCAN = 10;
+export const OVERSCAN = 4;
 /** How many rows are taken as visible while the scroller has no height (before it is laid out) */
 export const ROWS_UNSEEN = 50;
 /** How many rows, those measured last, tell the normal height */
@@ -89,10 +89,15 @@ function lastSeen(layout: RowLayout, top: number, height: number): number {
 }
 
 /** The rows to draw, [start, end), with the visible part of the scroller at top, height px tall */
-export function rangeOf(layout: RowLayout, top: number, height: number): [number, number] {
+export function rangeOf(
+  layout: RowLayout,
+  top: number,
+  height: number,
+  around = OVERSCAN,
+): [number, number] {
   if (layout.count === 0) return [0, 0];
   const last = lastSeen(layout, top, height);
-  return [Math.max(0, layout.at(top) - OVERSCAN), Math.min(layout.count, last + 1 + OVERSCAN)];
+  return [Math.max(0, layout.at(top) - around), Math.min(layout.count, last + 1 + around)];
 }
 
 /**
