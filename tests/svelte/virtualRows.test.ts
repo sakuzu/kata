@@ -258,8 +258,46 @@ describe('keepPlace', () => {
     // It goes itself: what is seen stays in its place
     expect(topAfter(was, [...r(0, 10), ...block, ...r(10, 50), ...long], 'g')).toBe(71);
     // A row from above goes into it
-    const into = ['l/g', 'g/r2', ...long.slice(1)];
-    expect(topAfter([...r(0, 13), ...long], [...r(0, 2), ...r(3, 13), ...into], 'g')).toBe(12);
+    const into = ['l/g', 'g/r9', ...long.slice(1)];
+    expect(topAfter([...r(0, 13), ...long], [...r(0, 9), ...r(10, 13), ...into], 'g')).toBe(12);
+    // It ends right below the visible part, within the rows drawn there
+    const fits = open('g', 24);
+    expect(topAfter([...r(0, 13), ...fits, ...r(13, 30)], [...r(0, 30), ...fits], 'g')).toBe(30);
+  });
+
+  it('stays when an open group was moved, and what comes after the list is in sight', () => {
+    for (const n of [3, 8, 15]) {
+      const g = open('g', n);
+      for (const at of [2, 45])
+        expect(topAfter([...ids, ...g], [...r(0, at), ...g, ...r(at, 50)], 'g')).toBeNull();
+    }
+    // A row without children, the last one
+    expect(topAfter(ids, ['l/r49', ...r(0, 49)], 'r49')).toBeNull();
+  });
+
+  it('counts an open group that was moved past the row at the top once', () => {
+    for (const n of [5, 10, 20, 40]) {
+      const b = open('b', n);
+      const above = [...r(0, 15), ...b, ...r(15, 50)];
+      for (const past of [2, 5, 10]) {
+        const below = [...r(0, 15 + past), ...b, ...r(15 + past, 50)];
+        expect(topAfter(above, below, 'r15')).toBe(15);
+        expect(topAfter(below, above, 'r15')).toBe(16 + n);
+      }
+    }
+  });
+
+  it('follows an open group at the top when what was above it goes into it', () => {
+    const g = open('g', 3);
+    const was = (...rows: string[]) => [...r(0, 13), ...rows, ...g, ...r(13, 50)];
+    expect(
+      topAfter(was('l/x'), [...r(0, 13), 'l/g', 'g/x', ...g.slice(1), ...r(13, 50)], 'g'),
+    ).toBe(13);
+    for (const n of [5, 20]) {
+      const [, ...inside] = open('b', n);
+      const into = ['l/g', 'g/b', ...inside, ...g.slice(1)];
+      expect(topAfter(was(...open('b', n)), [...r(0, 13), ...into, ...r(13, 50)], 'g')).toBe(13);
+    }
   });
 
   it('follows the row at the top when a long group comes in right above it', () => {

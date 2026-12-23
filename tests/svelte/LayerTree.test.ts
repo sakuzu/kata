@@ -1415,7 +1415,11 @@ describe('LayerTree with a source', () => {
   it('goes on dragging the last row while the source has fewer rows than it told', async () => {
     const onmove = vi.fn();
     const live = ids(8);
-    const { container, scroller } = mount(sourceOf(live), { onmove });
+    const source = sourceOf(live);
+    const { container, scroller } = mount(
+      { ...source, rows: (start, end) => source.rows(start, Math.min(end, live.length + 1)) },
+      { onmove },
+    );
     await settle();
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
       () => new DOMRect(0, -scroller.scrollTop, 300, 280),

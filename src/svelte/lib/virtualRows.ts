@@ -181,31 +181,57 @@ function longestRun(list: readonly number[]): number {
   return ends.length;
 }
 
-// Whether a drawn row was itself moved among the rows around it, rather than they: the rows drawn
-// are in their old order only without it. What is inside it goes where it goes, and tells nothing.
-// When nothing else is seen (up to the row at last), it does not matter which one moved: all that
-// is seen stays in its place when the row is followed
+// The row with a parent that a drawn row is or is inside of, or undefined when it is in none. From
+// the first one that is not drawn, the rows between them are those of the new source (the old and
+// the new ones together may go round in a circle)
+function childOf(
+  parentId: string | null,
+  d: DrawnRow,
+  byId: ReadonlyMap<string, DrawnRow>,
+  source: TreeSource,
+): string | undefined {
+  let at: { id: string; parentId: string | null } | undefined = d;
+  let old = true;
+  while (at && at.parentId !== parentId) {
+    if (at.parentId === null) return undefined;
+    old &&= byId.has(at.parentId);
+    at = old ? byId.get(at.parentId) : rowOf(source, at.parentId);
+  }
+  return at?.id;
+}
+
+function rowOf(source: TreeSource, id: string) {
+  const at = source.indexOf(id);
+  return at < 0 ? undefined : source.rows(at, at + 1)[0];
+}
+
+// Whether a drawn row was itself moved among its siblings, rather than they: the siblings drawn are
+// in their old order only without it. An open sibling counts once, however many of its rows are
+// drawn, and one that has another parent now tells nothing. When all that is seen, from the top to
+// the bottom of the visible part, is the row and what is inside it, it does not matter which one
+// moved: what is seen stays in its place when the row is followed
 function wasMoved(
   drawn: readonly DrawnRow[],
   row: DrawnRow,
   last: number,
   source: TreeSource,
 ): boolean {
-  const inside = new Set([row.id]);
-  const order: { d: DrawnRow; now: number }[] = [];
-  let alone = true;
+  const byId = new Map(drawn.map((d) => [d.id, d]));
+  const siblings = new Set<string>();
+  let alone = last < Infinity;
   for (const d of drawn) {
-    if (d.parentId !== null && inside.has(d.parentId)) {
-      inside.add(d.id);
-      continue;
-    }
-    if (d.at > row.at && d.at <= last) alone = false;
-    const now = source.indexOf(d.id);
-    if (now >= 0) order.push({ d, now });
+    const sibling = childOf(row.parentId, d, byId, source);
+    if (sibling !== row.id && d.at > row.at && d.at <= last) alone = false;
+    if (sibling !== undefined) siblings.add(sibling);
   }
-  if (alone && inside.size > 1) return false;
+  if (alone) return false;
+  const order: { id: string; now: number }[] = [];
+  for (const id of siblings) {
+    if (id !== row.id && rowOf(source, id)?.parentId !== row.parentId) continue;
+    order.push({ id, now: source.indexOf(id) });
+  }
   const all = longestRun(order.map((o) => o.now));
-  const others = longestRun(order.filter((o) => o.d !== row).map((o) => o.now));
+  const others = longestRun(order.filter((o) => o.id !== row.id).map((o) => o.now));
   return others === all;
 }
 
@@ -214,7 +240,7 @@ function wasMoved(
  * when the scroller stays as it is. top is where it starts in the old one, and height is its height.
  *
  * It follows the row at the top of the visible part. It stays when that row is gone or was moved (it
- * has another parent, or it left its place among the rows around it), and when the front of the
+ * has another parent, or it left its place among its siblings), and when the front of the
  * list is in sight, so that what comes in at the front is seen.
  */
 export function keepPlace(
@@ -234,7 +260,9 @@ export function keepPlace(
   if (!row) return null;
   const now = source.indexOf(row.id);
   if (now < 0 || source.rows(now, now + 1)[0]?.parentId !== row.parentId) return null;
-  if (wasMoved(old.drawn, row, lastSeen(old.layout, top, height), source)) return null;
+  // The last visible row; none when what comes after the list is in sight
+  const last = top + height > old.layout.total ? Infinity : lastSeen(old.layout, top, height);
+  if (wasMoved(old.drawn, row, last, source)) return null;
   return layout.top(now) + top - old.layout.top(row.at);
 }
 
