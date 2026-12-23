@@ -312,6 +312,50 @@ describe('keepPlace', () => {
       expect(topAfter(ids, ['l/n', ...rest.toSpliced(at, 0, 'l/r20')], 'r20')).toBeNull();
   });
 
+  it('follows the row at the top when a long group above it goes into a row next to it', () => {
+    const g = open('g', 3);
+    for (const n of [10, 20, 40]) {
+      const b = open('b', n);
+      const into = ['l/g', 'g/b', ...b.slice(1), ...g.slice(1)];
+      // Into the row at the top, from two rows above it
+      const was = [...r(0, 20), ...b, ...r(20, 22), ...g, ...r(22, 50)];
+      expect(topAfter(was, [...r(0, 22), ...into, ...r(22, 50)], 'g')).toBe(22);
+      // Into the group right below it
+      const below = [...r(0, 20), ...b, 'l/r20', ...g, ...r(21, 50)];
+      expect(topAfter(below, [...r(0, 21), ...into, ...r(21, 50)], 'r20')).toBe(20);
+    }
+  });
+
+  it('ends when two groups change places in depth, with the one around not drawn', () => {
+    const inside = (id: string) => Array.from({ length: 15 }, (_, i) => `${id}/${id}c${i}`);
+    const was = [...r(0, 20), 'l/q', ...inside('q'), 'q/p', ...inside('p'), ...r(20, 50)];
+    const after = [...r(0, 20), 'l/p', ...inside('p'), 'p/q', ...inside('q'), ...r(20, 50)];
+    // The row p is drawn, and its parent q is not
+    expect(topAfter(was, after, 'r20')).toBe(52);
+  });
+
+  it('ends while the source tells the place a row had before', () => {
+    const rows = [...r(0, 20), ...open('g', 20), ...r(20, 50)];
+    const was = sourceOf(rows);
+    const live = sourceOf(rows.toSpliced(3, 1));
+    const at = was.indexOf('r20');
+    const from = { layout: layoutOf(was, heights()), drawn: drawn(was, at - 10, at + 31) };
+    const behind = { ...was, rows: live.rows };
+    // A row inside a group whose own row is not drawn; the row after the group is at the top
+    expect(keepPlace(from, layoutOf(behind, heights()), behind, at * 20 + 5, SEEN)).toBeOneOf([
+      null,
+      at * 20 + 5,
+    ]);
+  });
+
+  it('stays when the nearest row drawn is below the visible part and was moved', () => {
+    const long = Array.from({ length: 500 }, (_, i) => `l/r${i}`);
+    const was = sourceOf(long);
+    const now = sourceOf(long.filter((s) => s !== 'l/r90').toSpliced(400, 0, 'l/r90'));
+    const from = { layout: layoutOf(was, heights()), drawn: drawn(was, 90, 131) };
+    expect(keepPlace(from, layoutOf(now, heights()), now, 40 * 20, SEEN)).toBeNull();
+  });
+
   it('keeps what comes after the list when the list is above the visible part', () => {
     expect(keep(['l/n1', 'l/n2', ...ids], 1100)).toBe(1140);
   });

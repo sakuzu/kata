@@ -182,8 +182,8 @@ function longestRun(list: readonly number[]): number {
 }
 
 // The row with a parent that a drawn row is or is inside of, or undefined when it is in none. From
-// the first one that is not drawn, the rows between them are those of the new source (the old and
-// the new ones together may go round in a circle)
+// the first one that is not drawn, the rows between them are those of the new source. When these
+// lead to a drawn row again, what is between has gone into that one, and tells nothing
 function childOf(
   parentId: string | null,
   d: DrawnRow,
@@ -194,15 +194,19 @@ function childOf(
   let old = true;
   while (at && at.parentId !== parentId) {
     if (at.parentId === null) return undefined;
-    old &&= byId.has(at.parentId);
-    at = old ? byId.get(at.parentId) : rowOf(source, at.parentId);
+    const drawn = byId.get(at.parentId);
+    if (drawn && !old) return undefined;
+    old = !!drawn;
+    at = drawn ?? rowOf(source, at.parentId);
   }
   return at?.id;
 }
 
+// The row of an id. While the source is behind its rows, another row may be in its place
 function rowOf(source: TreeSource, id: string) {
   const at = source.indexOf(id);
-  return at < 0 ? undefined : source.rows(at, at + 1)[0];
+  const row = at < 0 ? undefined : source.rows(at, at + 1)[0];
+  return row?.id === id ? row : undefined;
 }
 
 // Whether a drawn row was itself moved among its siblings, rather than they: the siblings drawn are
@@ -218,7 +222,7 @@ function wasMoved(
 ): boolean {
   const byId = new Map(drawn.map((d) => [d.id, d]));
   const siblings = new Set<string>();
-  let alone = last < Infinity;
+  let alone = last < Infinity && row.at <= last;
   for (const d of drawn) {
     const sibling = childOf(row.parentId, d, byId, source);
     if (sibling !== row.id && d.at > row.at && d.at <= last) alone = false;
