@@ -130,7 +130,10 @@
     open = false;
   }
 
+  // The close event comes in a later task. When the modal has opened again before it, the event is
+  // of the time before and closes nothing.
   function onDialogClose() {
+    if (dialog?.open) return;
     open = false;
     onclose?.();
   }

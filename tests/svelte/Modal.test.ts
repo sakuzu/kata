@@ -194,6 +194,35 @@ describe('Confirm', () => {
     expect(oncancel).toHaveBeenCalledTimes(2);
   });
 
+  // A browser sends the close event in a later task than close()
+  it('stays open and reports no cancel when it opens again before the close event', async () => {
+    const proto = HTMLDialogElement.prototype;
+    const late = vi.spyOn(proto, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      setTimeout(() => this.dispatchEvent(new Event('close')));
+    });
+    try {
+      const oncancel = vi.fn();
+      const asks = { title: 'Publish?', onconfirm: () => {}, oncancel };
+      const { container, getByRole, rerender } = render(Confirm, { open: true, ...asks });
+      await settle();
+      await fireEvent.click(getByRole('button', { name: 'Confirm' }));
+      await rerender({ open: false });
+      await rerender({ open: true });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await settle();
+      const dialog = container.querySelector('dialog') as HTMLDialogElement;
+      expect(late).toHaveBeenCalledOnce();
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(oncancel).not.toHaveBeenCalled();
+      await fireEvent.click(getByRole('button', { name: 'Cancel' }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(oncancel).toHaveBeenCalledOnce();
+    } finally {
+      late.mockRestore();
+    }
+  });
+
   it('cannot be confirmed while busy', async () => {
     const { getByRole } = render(Confirm, {
       open: true,
