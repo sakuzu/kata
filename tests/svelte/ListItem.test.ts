@@ -23,6 +23,20 @@ describe('ListItem', () => {
     expect(onclick).toHaveBeenCalledTimes(3);
   });
 
+  it('leaves Enter and Space to a button inside it', async () => {
+    const onclick = vi.fn();
+    const { getByText } = render(ListItem, {
+      columns: '1fr auto',
+      onclick,
+      children: createRawSnippet(() => ({ render: () => '<button type="button">Add</button>' })),
+    });
+    for (const key of ['Enter', ' ']) {
+      // fireEvent returns false when the default of the event was prevented
+      expect(await fireEvent.keyDown(getByText('Add'), { key })).toBe(true);
+    }
+    expect(onclick).not.toHaveBeenCalled();
+  });
+
   it('is not pressable when plain or without an action', () => {
     const plain = render(ListItem, {
       columns: '1fr',

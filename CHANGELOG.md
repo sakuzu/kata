@@ -43,6 +43,9 @@ a row by its grip only.
   coarse pointer, and has `data-dragging` while `dragging`. A row with
   `data-drop-into` is outlined in blue, as the group a dragged row would
   go into. The look of a row in a drag of the sortable action stays.
+- Fixed: Enter and Space on a button inside a ListItem that is pressed
+  press the button. They pressed the item instead, so the button could
+  not be used with the keyboard.
 
 ## [1.11.0] - 2026-12-20
 

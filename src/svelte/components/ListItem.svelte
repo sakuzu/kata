@@ -61,8 +61,8 @@
     onkeydown?.(e);
     if (e.defaultPrevented || off) return;
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    // The keys typed into a field inside the item stay the field's
-    if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+    // The keys pressed on a control inside the item (a button, a field) stay the control's
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).click();
   }

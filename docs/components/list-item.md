@@ -7,7 +7,7 @@ things at its end.
 
 Use it for each item of a [List](list.md); a line of a table is a row
 of a [Table](table.md). An item that opens something takes `onclick`
-(Enter and Space press it too, except in a field inside it) or `href`;
+(Enter and Space press it too, except on a control inside it) or `href`;
 one that is only read takes `plain`, and then a `rule` under it, or a
 surface, so that its edge can be seen. `sel` marks the selected item;
 set `aria-selected` or `aria-current` on it as the list requires. When
