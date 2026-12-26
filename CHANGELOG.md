@@ -86,6 +86,10 @@ for existing callers but the fixes.
   Confirm reported a cancel.
 - Fixed: a Modal closed with Escape stays closed. It opened again when the
   button that took the focus as it opened has a Tooltip.
+- Fixed: a CommentComposer with `autofocus` takes the focus once. It took
+  it again when what a focus listener of the page read changed.
+- Fixed: Dropdown calls `onOpenChange` only as it opens or closes, not
+  when a state the listener reads changes.
 
 ## [1.10.0] - 2026-10-07
 

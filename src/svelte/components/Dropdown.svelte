@@ -78,7 +78,9 @@
   });
 
   $effect(() => {
-    onOpenChange?.(open);
+    const now = open;
+    // What the listener reads is not this effect's
+    untrack(() => onOpenChange?.(now));
   });
 
   let anchor = $state<HTMLElement>();

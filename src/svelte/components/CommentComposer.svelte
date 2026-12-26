@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import '../styles/components.css';
   import { getMessages } from '../messages.js';
   import Button from './Button.svelte';
@@ -65,8 +66,12 @@
 
   $effect(() => {
     if (!autofocus || !el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
+    const field = el;
+    // focus() runs the focus listeners of the page at once; what they read is not this effect's
+    untrack(() => {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
   });
 </script>
 
