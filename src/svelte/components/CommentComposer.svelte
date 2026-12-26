@@ -67,7 +67,7 @@
   $effect(() => {
     if (!autofocus || !el) return;
     const field = el;
-    // focus() runs the focus listeners of the page at once; what they read is not this effect's
+    // focus() runs the focus listeners of the page at once; what they read must not run this again
     untrack(() => {
       field.focus();
       field.setSelectionRange(field.value.length, field.value.length);

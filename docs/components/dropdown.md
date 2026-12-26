@@ -27,7 +27,7 @@ are a [Kebab](kebab.md).
 | `menuMaxWidth` | | The greatest width, a CSS length |
 | `block` | `false` | The trigger is as wide as its container |
 | `role` | `anchor` | `box` for a control, `icon-button` for an icon button |
-| `onOpenChange` | | Called whenever it opens or closes |
+| `onOpenChange` | | Called once at first, then whenever it opens or closes |
 
 ## Contract
 

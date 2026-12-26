@@ -21,4 +21,17 @@ describe('Dropdown', () => {
     await tick();
     expect(onOpenChange).toHaveBeenCalledOnce();
   });
+
+  it('calls a listener that replaced another from the next change on', async () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    const props = { trigger: html('<button>Open</button>'), panel: html('<p>Body</p>') };
+    const { rerender } = render(Dropdown, { ...props, openInitially: true, onOpenChange: first });
+    await tick();
+    expect(first.mock.calls).toEqual([[true]]);
+    await rerender({ onOpenChange: second });
+    expect(second).not.toHaveBeenCalled();
+    await rerender({ disabled: true });
+    expect(second.mock.calls).toEqual([[false]]);
+    expect(first).toHaveBeenCalledOnce();
+  });
 });

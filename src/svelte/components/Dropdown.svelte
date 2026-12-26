@@ -67,7 +67,7 @@
     block?: boolean;
     /** The role the trigger's wrapper shows to the layout: box for a control, icon-button for an icon button */
     role?: 'anchor' | 'box' | 'icon-button';
-    /** Called whenever the place opens or closes, also by a press outside or Escape */
+    /** Called once at first, then whenever the place opens or closes, also by a press outside or Escape */
     onOpenChange?: (open: boolean) => void;
   } = $props();
 
@@ -79,7 +79,7 @@
 
   $effect(() => {
     const now = open;
-    // What the listener reads is not this effect's
+    // What the listener reads must not run this effect again
     untrack(() => onOpenChange?.(now));
   });
 
