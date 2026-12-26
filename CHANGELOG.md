@@ -84,6 +84,8 @@ for existing callers but the fixes.
 - Fixed: a Modal, and a Confirm, that opens again right after it closed
   stays open. The late close event of the time before closed it, and
   Confirm reported a cancel.
+- Fixed: a Modal closed with Escape stays closed. It opened again when the
+  button that took the focus as it opened has a Tooltip.
 
 ## [1.10.0] - 2026-10-07
 

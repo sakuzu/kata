@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../styles/components.css';
   import type { Snippet } from 'svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { createNarrow } from '../lib/viewport.svelte.js';
   import { getMessages } from '../messages.js';
   import Actions from './Actions.svelte';
@@ -93,11 +93,14 @@
   // On a full screen the primary action takes the end of the head, so the status moves to the body
   const hasBodyActions = $derived(!!(lead || (status && primary) || bodySecondary));
 
+  // showModal() and close() move the focus before they return, and what listens to it (a Tooltip)
+  // runs inside them. What it reads is no reason to run this again: Escape closes the dialog before
+  // the close event sets open, and an effect that ran in between would open it again.
   $effect(() => {
     const d = dialog;
     if (!d) return;
-    if (open && !d.open) d.showModal();
-    else if (!open && d.open) d.close();
+    if (open && !d.open) untrack(() => d.showModal());
+    else if (!open && d.open) untrack(() => d.close());
   });
 
   // The first focus: cancel in a confirmation; otherwise the first input of the body, else the

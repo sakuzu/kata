@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { createRawSnippet, tick } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Confirm from '../../src/svelte/components/Confirm.svelte';
 import Drawer from '../../src/svelte/components/Drawer.svelte';
@@ -79,6 +80,40 @@ describe('Modal', () => {
     await settle();
     expect(dialog.hasAttribute('open')).toBe(false);
     expect(onclose).toHaveBeenCalledOnce();
+  });
+
+  // A browser moves the focus within showModal(), closes the dialog on Escape at once and sends the
+  // close event in a later task
+  it('stays closed after Escape when what a focus listener read changes before the close event', async () => {
+    const read = new SvelteSet<number>();
+    const proto = HTMLDialogElement.prototype;
+    const show = vi.spyOn(proto, 'showModal').mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '');
+      read.has(1);
+    });
+    try {
+      const onclose = vi.fn();
+      const { container } = render(Modal, {
+        open: true,
+        title: 'Data',
+        onclose,
+        children: html('<p>Body</p>'),
+      });
+      await settle();
+      const dialog = container.querySelector('dialog') as HTMLDialogElement;
+      dialog.removeAttribute('open');
+      read.add(1);
+      await settle();
+      dialog.dispatchEvent(new Event('close'));
+      await settle();
+      expect(show).toHaveBeenCalledOnce();
+      expect(dialog.hasAttribute('open')).toBe(false);
+      expect(onclose).toHaveBeenCalledOnce();
+    } finally {
+      show.mockRestore();
+    }
   });
 
   it('closes from its close button, named by the messages', async () => {
