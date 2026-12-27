@@ -47,11 +47,13 @@ a row by its grip only.
   press the button. They pressed the item instead, so the button could
   not be used with the keyboard.
 - Fixed: a filled Button (`primary`, `danger-fill`) keeps its fill under
-  the pointer, when pressed and while its menu is open. Since 1.9.0 it
-  took the surface of the other buttons, on which its text cannot be
-  read. A Button and an option of Segmented now show that they are
-  pressed under a mouse as well, and the chosen option of Segmented keeps
-  its fill when pressed.
+  the pointer and when pressed, which it lost in 1.9.0, and while its menu
+  is open. It took the surface of the other buttons, on which its text
+  cannot be read. A `danger` Button has its red surface under the pointer
+  again.
+- Fixed: a Button and an option of Segmented show that they are pressed
+  under a mouse as well, and the chosen option of Segmented keeps its fill
+  when pressed.
 
 ## [1.11.0] - 2026-12-20
 

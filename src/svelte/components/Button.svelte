@@ -280,8 +280,12 @@
   .danger {
     color: color(red-ink);
     border-color: color(red-ink);
-    &:hover:where(:not(:disabled, .busy)) {
+    &:hover:where(:not(:disabled, .busy)),
+    &[aria-haspopup]:where([aria-expanded='true']) {
       background: color(red-wash);
+    }
+    &:active {
+      background: color(raise-2);
     }
   }
   // A fill stays a fill on hover and when pressed, one step darker each time

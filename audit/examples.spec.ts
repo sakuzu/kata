@@ -110,8 +110,7 @@ test('button, segmented: the surface on hover, when pressed and with an open men
   await expectStates(button('Save'), 'solid-hover', 'solid-active');
   await expectStates(button('Delete'), 'red-fill-hover', 'red-fill-active');
   await expectStates(button('Duplicate'), 'raise', 'raise-2');
-  await button('Delete…').hover();
-  await expectSurface(button('Delete…'), 'red-wash');
+  await expectStates(button('Delete…'), 'red-wash', 'raise-2');
   await button('Running').hover();
   await expectSurface(button('Running'), 'solid-disabled');
   await page.mouse.move(0, 0);
