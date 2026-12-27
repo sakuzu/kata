@@ -41,7 +41,10 @@ and a second pointer during it is left out. The eyedropper works
 where the browser has the EyeDropper API, and closes with the board. An
 invalid hex code is turned back to the current color. A `value` set from
 outside, such as by an undo, shows at once and calls nothing; one set
-during a drag is left out, as the release settles over it.
+during a drag waits for the release, and shows unless `oncommit` replaced
+it. A `value` that is no hex code shows as it is in the hex field, over
+black. Hand each color back at once: one that comes back late, after
+newer ones, moves the board back to it until the last one comes.
 
 The name of a color that is no preset is its hex. `onpick` comes at each
 change of the color. Two others tell the colors of a drag from the one

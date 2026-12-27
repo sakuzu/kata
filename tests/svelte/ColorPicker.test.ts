@@ -351,19 +351,42 @@ describe('ColorGrid', () => {
     // The next color is built on it
     await fireEvent.change(red, { target: { value: '255' } });
     expect(oncommit.mock.calls[0][0].toLowerCase()).toBe('#ff2233');
-    // Its own color coming back moves nothing: a gray keeps the hue of the strip
+    // Its own color coming back moves nothing: white keeps the hue of the blue it came from
     const hue = getByRole('slider', { name: 'Hue' });
-    await rerender({ value: '#808080' });
-    await fireEvent.keyDown(hue, { key: 'ArrowRight' });
-    const turned = hue.getAttribute('aria-valuenow');
-    await rerender({ value: '#808080' });
-    expect(hue.getAttribute('aria-valuenow')).toBe(turned);
+    await rerender({ value: '#FAFAFF' });
+    await fireEvent.keyDown(getByRole('slider', { name: 'Saturation and value' }), {
+      key: 'ArrowLeft',
+    });
+    expect(oncommit).toHaveBeenLastCalledWith('#FFFFFF', '#FFFFFF');
+    expect(hue.getAttribute('aria-valuenow')).toBe('240');
   });
 
-  it('leaves out a color set from outside during a drag, and shows the next one', async () => {
+  it('shows a value that is no hex code as when it opens with it', async () => {
+    const { getByRole, rerender } = render(ColorPicker, { value: '#2D7FF9' });
+    const code = getByRole('textbox', { name: 'Color code' }) as HTMLInputElement;
+    await rerender({ value: 'rgba(0,0,0,0.5)' });
+    expect(code.value).toBe('rgba(0,0,0,0.5)');
+    expect(getByRole('slider', { name: 'Hue' }).getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('shows at the release a color set from outside during a drag, where nothing settles over it', async () => {
     allowDrags();
-    const oncommit = vi.fn();
-    const { getByRole, rerender } = render(ColorPicker, { value: '#FF0000', oncommit });
+    const { getByRole, rerender } = render(ColorPicker, { value: '#FF0000', onpick: vi.fn() });
+    const code = getByRole('textbox', { name: 'Color code' }) as HTMLInputElement;
+    const plane = getByRole('slider', { name: 'Saturation and value' });
+    await fireEvent.pointerDown(plane, { clientX: 20, clientY: 20 });
+    const held = code.value;
+    await rerender({ value: '#00FF00' });
+    expect(code.value).toBe(held);
+    await fireEvent.pointerUp(plane, { clientX: 20, clientY: 20 });
+    expect(code.value).toBe('#00FF00');
+  });
+
+  it('settles a drag over a color set from outside, and shows the next one', async () => {
+    allowDrags();
+    const { getByRole, rerender } = render(ColorPicker, { value: '#FF0000' });
+    const oncommit = vi.fn((value: string) => void rerender({ value }));
+    await rerender({ oncommit });
     const code = getByRole('textbox', { name: 'Color code' }) as HTMLInputElement;
     const plane = getByRole('slider', { name: 'Saturation and value' });
     await fireEvent.pointerDown(plane, { clientX: 20, clientY: 20 });
@@ -372,7 +395,7 @@ describe('ColorGrid', () => {
     expect(code.value).toBe(held);
     await fireEvent.pointerUp(plane, { clientX: 20, clientY: 20 });
     expect(oncommit).toHaveBeenCalledExactlyOnceWith(held, held);
-    await rerender({ value: held });
+    expect(code.value).toBe(held);
     await rerender({ value: '#00FF00' });
     expect(code.value).toBe('#00FF00');
   });

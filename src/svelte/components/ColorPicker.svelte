@@ -183,10 +183,7 @@
   let h = $state(0);
   let s = $state(0);
   let v = $state(0);
-  untrack(() => {
-    const c = hexToRgb(value);
-    if (c) ({ h, s, v } = rgbToHsv(...c));
-  });
+  untrack(syncHsvFromHex);
 
   // Pure hue used as the base of the SV plane (saturation/value 100%).
   const hueColor = $derived(hsvToHex(h, 1, 1));
@@ -200,7 +197,7 @@
   let hueEl = $state<HTMLDivElement>();
   // The drag of the plane or the strip under way, one at a time: its pointer, and what its position
   // picks
-  let drag: { pointer: number; pickAt: (e: PointerEvent) => void } | null = null;
+  let drag = $state.raw<{ pointer: number; pickAt: (e: PointerEvent) => void } | null>(null);
 
   function clampInt(raw: string | number, lo: number, hi: number): number {
     const n = Math.round(Number(raw));
@@ -220,19 +217,23 @@
     if (drag) oninput?.(hex);
     else oncommit?.(hex, name);
   }
-  // hex → HSV. Makes SV/Hue follow when a preset or a field changes the color.
+  // hex → HSV. Makes SV/Hue follow when a preset or a field changes the color. A value that is no hex
+  // code shows as black.
   function syncHsvFromHex() {
-    const c = hexToRgb(hex);
-    if (c) ({ h, s, v } = rgbToHsv(...c));
+    ({ h, s, v } = rgbToHsv(...(hexToRgb(hex) ?? [0, 0, 0])));
+  }
+  function isSameColor(a: string, b: string): boolean {
+    return a === b || (hexToRgb(a) !== null && `${hexToRgb(a)}` === `${hexToRgb(b)}`);
   }
   // A color set from outside (undone, or changed by someone else) shows too, and the format and the
   // focus stay. The board's own colors come back here as well: they are the same, so that the hue of
-  // a gray is not lost. One that comes during a drag is left out, as the release settles over it.
+  // a gray is not lost. During a drag the board keeps to the pointer, and looks again at the release.
   $effect.pre(() => {
-    const c = hexToRgb(value.trim());
+    const next = value;
+    if (drag) return;
     untrack(() => {
-      if (!c || drag || rgbToHex(...c).toLowerCase() === hex.toLowerCase()) return;
-      hex = value;
+      if (isSameColor(next, hex)) return;
+      hex = next;
       syncHsvFromHex();
     });
   });
