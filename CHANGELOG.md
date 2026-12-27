@@ -79,6 +79,9 @@ for existing callers but the fixes.
   whose release never came ends with the next move of its pointer.
 - Fixed: the eyedropper of ColorPicker closes with the board, and tells no
   color after it.
+- Fixed: ColorPicker shows a `value` set from outside while it is open,
+  such as by an undo. It kept the color it had, and the next change of one
+  component was built on it.
 - Fixed: the picker of a color field in FieldList closes when the field is
   disabled.
 - Fixed: a Modal, and a Confirm, that opens again right after it closed

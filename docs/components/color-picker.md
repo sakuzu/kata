@@ -39,7 +39,9 @@ keys; their knobs are the square of an icon with two edges, so they show
 on any color. A press of the main button without Control starts a drag,
 and a second pointer during it is left out. The eyedropper works
 where the browser has the EyeDropper API, and closes with the board. An
-invalid hex code is turned back to the current color.
+invalid hex code is turned back to the current color. A `value` set from
+outside, such as by an undo, shows at once and calls nothing; one set
+during a drag is left out, as the release settles over it.
 
 The name of a color that is no preset is its hex. `onpick` comes at each
 change of the color. Two others tell the colors of a drag from the one

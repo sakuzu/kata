@@ -225,6 +225,17 @@
     const c = hexToRgb(hex);
     if (c) ({ h, s, v } = rgbToHsv(...c));
   }
+  // A color set from outside (undone, or changed by someone else) shows too, and the format and the
+  // focus stay. The board's own colors come back here as well: they are the same, so that the hue of
+  // a gray is not lost. One that comes during a drag is left out, as the release settles over it.
+  $effect.pre(() => {
+    const c = hexToRgb(value.trim());
+    untrack(() => {
+      if (!c || drag || rgbToHex(...c).toLowerCase() === hex.toLowerCase()) return;
+      hex = value;
+      syncHsvFromHex();
+    });
+  });
   // Commit hex, make SV/Hue follow and notify (shared by the fields, presets and eyedropper).
   function applyHex(next: string) {
     hex = next;

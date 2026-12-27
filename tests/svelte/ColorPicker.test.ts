@@ -335,6 +335,48 @@ describe('ColorPicker', () => {
 });
 
 describe('ColorGrid', () => {
+  it('shows a color set from outside, and keeps the format and the focus', async () => {
+    const oncommit = vi.fn();
+    const { getByRole, getByLabelText, rerender } = render(ColorPicker, {
+      value: '#FF0000',
+      format: 'rgb',
+      oncommit,
+    });
+    const red = getByLabelText('R') as HTMLInputElement;
+    red.focus();
+    await rerender({ value: '#112233' });
+    expect(red.value).toBe('17');
+    expect(document.activeElement).toBe(red);
+    expect(oncommit).not.toHaveBeenCalled();
+    // The next color is built on it
+    await fireEvent.change(red, { target: { value: '255' } });
+    expect(oncommit.mock.calls[0][0].toLowerCase()).toBe('#ff2233');
+    // Its own color coming back moves nothing: a gray keeps the hue of the strip
+    const hue = getByRole('slider', { name: 'Hue' });
+    await rerender({ value: '#808080' });
+    await fireEvent.keyDown(hue, { key: 'ArrowRight' });
+    const turned = hue.getAttribute('aria-valuenow');
+    await rerender({ value: '#808080' });
+    expect(hue.getAttribute('aria-valuenow')).toBe(turned);
+  });
+
+  it('leaves out a color set from outside during a drag, and shows the next one', async () => {
+    allowDrags();
+    const oncommit = vi.fn();
+    const { getByRole, rerender } = render(ColorPicker, { value: '#FF0000', oncommit });
+    const code = getByRole('textbox', { name: 'Color code' }) as HTMLInputElement;
+    const plane = getByRole('slider', { name: 'Saturation and value' });
+    await fireEvent.pointerDown(plane, { clientX: 20, clientY: 20 });
+    const held = code.value;
+    await rerender({ value: '#00FF00' });
+    expect(code.value).toBe(held);
+    await fireEvent.pointerUp(plane, { clientX: 20, clientY: 20 });
+    expect(oncommit).toHaveBeenCalledExactlyOnceWith(held, held);
+    await rerender({ value: held });
+    await rerender({ value: '#00FF00' });
+    expect(code.value).toBe('#00FF00');
+  });
+
   it('marks the value without regard to case', () => {
     const { getAllByRole } = render(ColorGrid, {
       colors: [
