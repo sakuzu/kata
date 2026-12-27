@@ -72,10 +72,12 @@
     cursor: pointer;
     flex: none;
     min-width: 0;
-    &:hover:not(.on):not(:disabled) {
+    // The chosen option keeps its fill. What a state leaves out is in :where(), so that the press
+    // wins over the hover by its order
+    &:hover:where(:not(.on, :disabled)) {
       background: color(raise);
     }
-    &:active:not(:disabled) {
+    &:active:where(:not(.on, :disabled)) {
       background: color(raise-2);
       transition: none;
     }

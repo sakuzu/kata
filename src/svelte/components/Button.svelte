@@ -198,11 +198,18 @@
     // text ends with an ellipsis, so that it never reaches past the container's edge
     flex: 0 1 auto;
     max-width: 100%;
-    &:hover:not(:disabled):not(.busy):not(.reach) {
+    // What a state leaves out is in :where(), which adds nothing to its specificity: the hover, the
+    // open menu and the press of a filled button, further down, then win by their order, and so
+    // does the press over the hover
+    &:hover:where(:not(:disabled, .busy, .reach)) {
       background: color(raise);
       text-decoration: none;
     }
-    &:active:not(.reach) {
+    // The trigger of an open menu keeps the hover surface
+    &[aria-haspopup]:where([aria-expanded='true']:not(.reach)) {
+      background: color(raise);
+    }
+    &:active:where(:not(.reach)) {
       background: color(raise-2);
       transition: none;
     }
@@ -251,7 +258,8 @@
     background: color(solid);
     border-color: color(solid);
     color: color(on-solid);
-    &:hover:not(:disabled):not(.busy) {
+    &:hover:where(:not(:disabled, .busy)),
+    &[aria-haspopup]:where([aria-expanded='true']) {
       background: color(solid-hover);
       border-color: color(solid-hover);
     }
@@ -272,7 +280,7 @@
   .danger {
     color: color(red-ink);
     border-color: color(red-ink);
-    &:hover:not(:disabled):not(.busy) {
+    &:hover:where(:not(:disabled, .busy)) {
       background: color(red-wash);
     }
   }
@@ -281,7 +289,8 @@
     background: color(red-fill);
     border-color: color(red-fill);
     color: color(on-red);
-    &:hover:not(:disabled):not(.busy) {
+    &:hover:where(:not(:disabled, .busy)),
+    &[aria-haspopup]:where([aria-expanded='true']) {
       background: color(red-fill-hover);
       border-color: color(red-fill-hover);
     }
@@ -347,10 +356,6 @@
   .ghost[data-tone='danger']:hover:not(:disabled):not(.busy) {
     color: color(red-ink);
   }
-  // The trigger of an open menu keeps the hover surface
-  .btn[aria-expanded='true'][aria-haspopup]:not(.reach) {
-    background: color(raise);
-  }
   // A ghost button without a pressed state: its height is its icon (or its text), with no line
   // above or below; its width stays the button's (the square of an icon button, the padding at the
   // sides of a text button); the reach carries the hover surface, the surface of an open menu's
@@ -359,8 +364,8 @@
     height: auto;
     border-block: 0;
     @include reach;
-    &:hover:not(:disabled):not(.busy)::before,
-    &[aria-expanded='true'][aria-haspopup]::before {
+    &:hover:where(:not(:disabled, .busy))::before,
+    &[aria-haspopup]:where([aria-expanded='true'])::before {
       background: color(raise);
     }
     &:active::before {

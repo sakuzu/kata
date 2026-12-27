@@ -49,6 +49,12 @@
       <Button variant="ghost" icon badge={120} aria-label="Messages"><Icon name={Bell} /></Button>
     </Row>
   </Case>
+  <Case label="The triggers of open menus">
+    <Row wrap>
+      <Button variant="primary" aria-haspopup="menu" aria-expanded="true">Create</Button>
+      <Button aria-haspopup="menu" aria-expanded="true">Process</Button>
+    </Row>
+  </Case>
   <Case label="Tooltips: the name of an icon button with its key, and a text button with tip">
     <Row gap="0">
       <Button variant="ghost" icon aria-label="Undo" shortcut="⌘Z"><Icon name={Undo} /></Button>

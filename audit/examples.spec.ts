@@ -3,7 +3,7 @@
 // an English and a Japanese root (the language moves the edges of controls to the CJK ink). The
 // page loads once; the conditions are switched in place. The rules are in measure.js.
 import { readdirSync, statSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 const EXAMPLES = new URL('../examples/', import.meta.url);
 // The scale example draws the values of the scale themselves and is not measured
@@ -79,6 +79,50 @@ for (const name of names) {
     expect(lines, lines.slice(0, 30).join('\n')).toEqual([]);
   });
 }
+
+// The surface of a button under the pointer, pressed, and with its menu open. A filled button stays
+// filled: its text is in the color on the fill, unreadable on the surface of the others.
+test('button, segmented: the surface on hover, when pressed and with an open menu', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Compared in the browser's own notation of the token's color
+  const expectSurface = async (target: Locator, token: string) => {
+    const color = await target.evaluate((el, name) => {
+      const probe = document.createElement('i');
+      probe.style.backgroundColor = `var(--kata-color-${name})`;
+      el.parentElement?.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    }, token);
+    await expect(target, `the surface is ${token}`).toHaveCSS('background-color', color);
+  };
+  const expectStates = async (target: Locator, hover: string, active: string) => {
+    await target.hover();
+    await expectSurface(target, hover);
+    await page.mouse.down();
+    await expectSurface(target, active);
+    await page.mouse.up();
+  };
+  await page.goto('/button/', { waitUntil: 'networkidle' });
+  const button = (name: string) => page.getByRole('button', { name, exact: true }).first();
+  await expectStates(button('Save'), 'solid-hover', 'solid-active');
+  await expectStates(button('Delete'), 'red-fill-hover', 'red-fill-active');
+  await expectStates(button('Duplicate'), 'raise', 'raise-2');
+  await button('Delete…').hover();
+  await expectSurface(button('Delete…'), 'red-wash');
+  await button('Running').hover();
+  await expectSurface(button('Running'), 'solid-disabled');
+  await page.mouse.move(0, 0);
+  await expectSurface(button('Create'), 'solid-hover');
+  await expectSurface(button('Process'), 'raise');
+
+  await page.goto('/segmented/', { waitUntil: 'networkidle' });
+  const chosen = page.locator('.opt.on:enabled').first();
+  await expectStates(chosen, 'solid', 'solid');
+  await expectStates(page.locator('.opt:not(.on):enabled').first(), 'raise', 'raise-2');
+});
 
 // A menu opened from the hover-only actions of a TreeRow covers the next row. The pointer leaves
 // the row on its way into the menu (through the next row), and the item is still pressed: the
