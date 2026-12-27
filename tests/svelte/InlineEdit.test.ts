@@ -78,4 +78,87 @@ describe('InlineEdit', () => {
     await fireEvent.keyDown(area, { key: 'Enter', ctrlKey: true });
     expect(onCommit).toHaveBeenCalledWith('A\nB');
   });
+
+  it('keeps the box until the press that takes the focus away is over, and commits at once', async () => {
+    const onCommit = vi.fn();
+    const { getByRole, queryByRole } = render(InlineEdit, {
+      value: 'Plan',
+      placeholder: 'Name',
+      onCommit,
+    });
+    await fireEvent.click(getByRole('button', { name: 'Name' }));
+    await tick();
+    const input = getByRole('textbox') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: 'Final plan' } });
+
+    // As a browser delivers a press on something else: the focus goes between the two
+    await fireEvent.mouseDown(document.body);
+    await fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('Final plan');
+    expect(queryByRole('textbox')).toBe(input);
+
+    // Nothing moves before the click, which follows the release in the same task
+    await fireEvent.mouseUp(document.body);
+    await fireEvent.click(document.body);
+    expect(queryByRole('textbox')).toBe(input);
+    await vi.waitFor(() => expect(queryByRole('textbox')).toBeNull());
+    expect(getByRole('button', { name: 'Name' }).textContent).toContain('Final plan');
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it('closes at once when the focus leaves without a press', async () => {
+    const { getByRole, queryByRole } = render(InlineEdit, {
+      value: 'Plan',
+      placeholder: 'Name',
+      onCommit: () => {},
+    });
+    await fireEvent.click(getByRole('button', { name: 'Name' }));
+    await tick();
+    // A press in the input itself is over before the focus leaves
+    await fireEvent.mouseDown(getByRole('textbox'));
+    await fireEvent.mouseUp(getByRole('textbox'));
+    await new Promise((done) => setTimeout(done));
+    await fireEvent.blur(getByRole('textbox'));
+    expect(queryByRole('textbox')).toBeNull();
+  });
+
+  it.each(['drop', 'dragEnd', 'contextMenu'] as const)(
+    'closes when the press ends with %s',
+    async (end) => {
+      const { getByRole, queryByRole } = render(InlineEdit, {
+        value: 'Plan',
+        placeholder: 'Name',
+        onCommit: () => {},
+      });
+      await fireEvent.click(getByRole('button', { name: 'Name' }));
+      await tick();
+      await fireEvent.mouseDown(document.body);
+      await fireEvent.blur(getByRole('textbox'));
+      await fireEvent[end](document.body);
+      await vi.waitFor(() => expect(queryByRole('textbox')).toBeNull());
+    },
+  );
+
+  it('closes when the application ends the edit in a press that left the focus', async () => {
+    const onCommit = vi.fn();
+    const { getByRole, queryByRole, rerender } = render(InlineEdit, {
+      value: 'Plan',
+      placeholder: 'Name',
+      editing: true,
+      onCommit,
+    });
+    await tick();
+    const input = getByRole('textbox') as HTMLInputElement;
+    // Chrome gives a blur for an input taken away with the focus; jsdom gives none
+    const box = input.parentElement as HTMLElement;
+    vi.spyOn(box, 'remove').mockImplementation(() => {
+      input.dispatchEvent(new FocusEvent('blur'));
+      box.parentNode?.removeChild(box);
+    });
+    await fireEvent.mouseDown(document.body);
+    await fireEvent.mouseUp(document.body);
+    await rerender({ editing: false });
+    await tick();
+    expect(queryByRole('textbox')).toBeNull();
+  });
 });

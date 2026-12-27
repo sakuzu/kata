@@ -11,6 +11,10 @@
   // height its container declares, so entering the edit makes it taller. Enter commits and Escape
   // restores. When the text is emptied, the application decides the name that takes its place.
   //
+  // Leaving the input commits too. When a press took the focus away, the box stays until that press
+  // is over: getting lower at once would move what is under it from the pointer, and the press
+  // would make no click.
+  //
   // Three states:
   //   empty and editable    a text action, "+ placeholder"
   //   a value and editable  the text and a pencil; pressing it edits
@@ -50,6 +54,11 @@
   // blur also fires after Escape; this says whether the edit may still be committed. It is a plain
   // variable, so that it does not depend on the order in which the input is removed.
   let armed = false;
+  // Committed by a press elsewhere that is not over: the box still stands
+  let leaving = $state(false);
+  // Whether the mouse button is down (a tap gives the same events when the finger is lifted)
+  let pressing = false;
+  const open = $derived(editing || leaving);
 
   const a11yLabel = $derived(label ?? placeholder);
 
@@ -61,6 +70,7 @@
   function begin() {
     draft = value;
     editing = true;
+    leaving = false;
     armed = true;
     tick().then(() => {
       inputEl?.focus();
@@ -72,6 +82,40 @@
   $effect(() => {
     if (editing && !armed && editable) untrack(begin);
   });
+
+  // The click comes after the release and in the same task, so the box goes in the next one. A press
+  // that becomes a drag or opens a context menu may give no release
+  $effect(() => {
+    if (!open) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const press = () => {
+      clearTimeout(timer);
+      pressing = true;
+    };
+    const release = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        pressing = false;
+        leaving = false;
+      });
+    };
+    const releases = ['mouseup', 'drop', 'dragend', 'contextmenu'] as const;
+    document.addEventListener('mousedown', press, true);
+    for (const type of releases) document.addEventListener(type, release, true);
+    return () => {
+      clearTimeout(timer);
+      pressing = false;
+      document.removeEventListener('mousedown', press, true);
+      for (const type of releases) document.removeEventListener(type, release, true);
+    };
+  });
+
+  function onblur() {
+    if (!armed) return;
+    // Not when the application ended the edit, which takes the input away and the focus with it
+    leaving = pressing && editing;
+    commit();
+  }
 
   function commit() {
     if (!armed) return;
@@ -105,7 +149,7 @@
   }
 </script>
 
-{#if editing}
+{#if open}
   <span
     class="ie editing"
     class:title
@@ -119,7 +163,7 @@
         bind:this={inputEl}
         bind:value={draft}
         aria-label={a11yLabel}
-        onblur={commit}
+        {onblur}
         {onkeydown}
       ></textarea>
     {:else}
@@ -128,7 +172,7 @@
         bind:this={inputEl}
         bind:value={draft}
         aria-label={a11yLabel}
-        onblur={commit}
+        {onblur}
         {onkeydown}
       />
     {/if}

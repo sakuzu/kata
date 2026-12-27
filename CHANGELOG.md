@@ -54,6 +54,11 @@ a row by its grip only.
 - Fixed: a Button and an option of Segmented show that they are pressed
   under a mouse as well, and the chosen option of Segmented keeps its fill
   when pressed.
+- Fixed: a press on something under an InlineEdit that is being edited
+  makes its click. The box got lower as soon as the press took the focus
+  away, and what was pressed moved from the pointer: a button or a tab had
+  to be pressed twice. The edit is committed as before, and the box stays
+  until the press is over.
 
 ## [1.11.0] - 2026-12-20
 
