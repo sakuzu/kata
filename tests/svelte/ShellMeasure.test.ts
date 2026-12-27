@@ -235,6 +235,78 @@ describe('Shell inset', () => {
   });
 });
 
+describe('Shell floating panes over the toolbar', () => {
+  afterEach(() => {
+    shellWidth = 0;
+    boxOf = undefined;
+  });
+
+  it('end above the toolbar on the side where they would cover it', async () => {
+    // Panes of 320px, 16px from their sides; the toolbar is 48px high, 16px from the bottom
+    let width = 1200;
+    let tools = new DOMRect(300, 536, 600, 48);
+    boxOf = (el) => {
+      if (el.matches('.stage')) return new DOMRect(0, 0, width, 600);
+      if (el.matches('.tools')) return tools;
+      const region = el.matches('[data-role="floating"]')
+        ? el.querySelector(':scope > .pane')?.getAttribute('data-region')
+        : undefined;
+      if (region === 'left') return new DOMRect(16, 16, 320, 568);
+      if (region === 'right') return new DOMRect(width - 16 - 320, 16, 320, 568);
+      return undefined;
+    };
+    shellWidth = width;
+    const bottom = createRawSnippet(() => ({ render: () => '<div class="tools">Tools</div>' }));
+    const { container, rerender } = render(ShellHarness, {
+      rightOpen: true,
+      right: rightRegion,
+      bottom,
+    });
+    await tick();
+    await deliver();
+    const shell = container.querySelector('[data-role="shell"]') as HTMLElement;
+    const clear = () =>
+      ['left', 'right'].map((side) => shell.style.getPropertyValue(`--kata-shell-clear-${side}`));
+    // The toolbar from 300 to 900 is under both panes (16 to 336, and 864 to 1184)
+    expect(clear()).toEqual(['64px', '64px']);
+
+    // A narrower toolbar, off the center, is under the right pane only
+    tools = new DOMRect(336, 536, 600, 48);
+    await deliver();
+    expect(clear()).toEqual(['0px', '64px']);
+
+    // Room for all of it between the panes
+    width = 1600;
+    tools = new DOMRect(500, 536, 600, 48);
+    await deliver();
+    expect(clear()).toEqual(['0px', '0px']);
+
+    // Without the toolbar the panes have the whole height again
+    width = 1200;
+    tools = new DOMRect(300, 536, 600, 48);
+    await deliver();
+    expect(clear()).toEqual(['64px', '64px']);
+    // The toolbar goes from its snippet and comes back in another element
+    const seat = shell.querySelector('.bottom') as HTMLElement;
+    const old = seat.firstElementChild as HTMLElement;
+    old.remove();
+    await deliver();
+    expect(clear()).toEqual(['0px', '0px']);
+    const again = document.createElement('div');
+    again.className = 'tools';
+    seat.append(again);
+    await tick();
+    await deliver();
+    expect(clear()).toEqual(['64px', '64px']);
+    again.replaceWith(old);
+    await tick();
+    await rerender({ rightOpen: true, right: rightRegion, bottom: undefined });
+    await tick();
+    await deliver();
+    expect(clear()).toEqual(['0px', '0px']);
+  });
+});
+
 describe('Shell overlay', () => {
   it('marks the root as an overlay only when asked', async () => {
     shellWidth = 1200;
@@ -288,7 +360,10 @@ describe('Shell floating panes', () => {
     await tick();
     const pane = getComputedStyle(container.querySelector('[data-role="floating"]') as Element);
     expect(pane.width).toBe('var(--kata-width-panel)');
-    expect(pane.maxHeight).toMatch(/^calc\(100% - .+\* 2\)$/);
+    // Not lower than three toolbars for the toolbar's sake, where the stage has as much
+    expect(pane.maxHeight.replace(/\s+/g, ' ')).toMatch(
+      /^max\( ?min\(100% - .+ \* 2, .+ \* 3\), ?100% - var\(--kata-shell-clear, 0px\) - .+ \* 2 ?\)$/,
+    );
     expect(pane.bottom).toBe('auto');
     expect(pane.display).toBe('flex');
     expect(pane.flexDirection).toBe('column');

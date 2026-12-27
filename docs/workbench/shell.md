@@ -134,7 +134,12 @@ has no `ResizeObserver`, it measures the window.
   and from its own side. A pane is a panel wide (`--kata-width-panel`)
   and no wider than the stage less gap-md on each side. It is as tall as
   what it holds, up to the height of the stage less gap-md above and
-  below; beyond that the content of the Panel in it scrolls. Both may be
+  below; beyond that the content of the Panel in it scrolls. Where the
+  stage is too narrow for the whole toolbar between the panes, a pane
+  that would cover a part of it ends gap-md above it instead, so that
+  every tool can be pressed. A stage so low that this leaves less than
+  three toolbars is the exception: the pane keeps that height, or the
+  height of the stage, and lies over the tools. Both may be
   open at once, there is no scrim, and the stage takes the pointer
   wherever a pane is not. At 48rem two panes and the three gaps around
   them fill the stage exactly.

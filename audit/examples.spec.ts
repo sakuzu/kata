@@ -181,6 +181,49 @@ test('sheet: at half, a pane taller than half scrolls its content above the foot
   expect(hit, 'the foot is shown').toBe(true);
 });
 
+// On a stage too narrow for the whole toolbar between the floating panes, a pane that would cover a
+// part of the toolbar ends above it: a press on every tool reaches the tool.
+test('shell: the floating panes leave every tool of the toolbar in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 1000 });
+  await page.goto('/shell/', { waitUntil: 'networkidle' });
+  const example = page.getByText('Every region:', { exact: false }).locator('xpath=..');
+  const pane = example.locator('[data-role="floating"]:has(> [data-region="left"])');
+  const toolbar = example.locator('[data-region="bottom"] > [role="toolbar"]');
+  await expect(pane).toBeVisible();
+  // A pane with more than it can show, so that it is as tall as it may be
+  await pane.locator('[role="tree"]').evaluate((el) => {
+    el.style.minHeight = '2000px';
+  });
+  const measured = await example.evaluate((el) => {
+    const left = el.querySelector('[data-region="left"]')?.parentElement as HTMLElement;
+    const bar = el.querySelector('[data-region="bottom"] > [role="toolbar"]') as HTMLElement;
+    const p = left.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    return { over: p.right > b.left, gap: b.top - p.bottom };
+  });
+  expect(measured.over, 'the pane is over a part of the width of the toolbar').toBe(true);
+  expect(measured.gap, 'the pane ends above the toolbar').toBeGreaterThan(0);
+  const reached = await toolbar.getByRole('button').evaluateAll((tools) =>
+    tools.map((tool) => {
+      const r = tool.getBoundingClientRect();
+      return tool.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }),
+  );
+  expect(reached.length).toBeGreaterThan(0);
+  expect(reached.every(Boolean), 'every tool is reached').toBe(true);
+  // On a low stage the pane keeps a height it can be used at, over the toolbar
+  await example.locator('.frame').evaluate((el) => {
+    (el as HTMLElement).style.height = '18rem';
+  });
+  const low = () =>
+    pane.evaluate((el) => {
+      const stage = el.closest('[data-region="stage"]') as HTMLElement;
+      const gap = el.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+      return Math.abs(stage.clientHeight - 2 * gap - el.getBoundingClientRect().height);
+    });
+  await expect.poll(low, 'as tall as the stage lets it').toBeLessThan(1.5);
+});
+
 // On a narrow screen, a side sheet that does not close rests at its lowest height while its region
 // is not open; while the dock's sheet is open it is not shown (it would cover the dock's bottom),
 // and it comes back when the dock closes.

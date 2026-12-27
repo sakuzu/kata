@@ -78,7 +78,8 @@
   // components that measure in script, read the shell, not the window). From 48rem they float over
   // the stage (Floating, gap-md from its top and its side, a panel wide), both may be open at once,
   // each as tall as its content up to the stage's height less gap-md above and below, and the
-  // stage takes the pointer wherever a pane is not. With side="beside" they stand beside the stage
+  // stage takes the pointer wherever a pane is not. Where the stage is too narrow for the toolbar
+  // between the panes, a pane that would cover it ends gap-md above it. With side="beside" they stand beside the stage
   // from 64rem instead, with a strong line between, and float from 48 to 64rem. Below 48rem they
   // are Sheets from the bottom of the stage and the toolbar rises to stay above them. leftOpen and
   // rightOpen open and close them; onlayout reports the width, where each region is and the inset.
@@ -387,6 +388,10 @@
   // floating bar; the bottom is the height of the sheets (lift)
   const sideInset = $state({ left: 0, right: 0 });
   let topInset = $state(0);
+  // From the bottom of the stage to the top of the toolbar, for a floating pane that is over a part
+  // of the toolbar's width; 0 for one that is not. The pane's height does not change its width, so
+  // what is measured does not change with it
+  const clear = $state({ left: 0, right: 0 });
   const inset: ShellLayout['inset'] = $derived({
     top: topInset,
     right: sideInset.right,
@@ -399,6 +404,7 @@
     const at = mode;
     const open = floating;
     const barFloats = topFloats;
+    const hasTools = !!bottom && at === 'floating';
     if (!el || typeof ResizeObserver === 'undefined') return;
     const stageEl = el.querySelector<HTMLElement>(':scope > .body > .main > .stage');
     if (!stageEl) return;
@@ -411,16 +417,23 @@
               ?.parentElement
           : null;
     const barBox = barFloats ? stageEl.querySelector('.top-float')?.parentElement : null;
+    const toolsSeat = hasTools ? stageEl.querySelector(':scope > .bottom') : null;
+    let toolsBox: Element | null = null;
     let frame = 0;
     const read = () => {
       const stageBox = stageEl.getBoundingClientRect();
       const next = { left: 0, right: 0, top: 0 };
+      const nextClear = { left: 0, right: 0 };
+      const tools = toolsBox?.getBoundingClientRect();
       for (const side of open) {
         const box = regionBox(side)?.getBoundingClientRect();
         if (!box) continue;
         if (at === 'beside') next[side] = box.width;
         else if (side === 'left') next.left = Math.max(0, box.right - stageBox.left);
         else next.right = Math.max(0, stageBox.right - box.left);
+        // Half a pixel of rounding is not an overlap
+        if (tools && tools.left < box.right - 0.5 && tools.right > box.left + 0.5)
+          nextClear[side] = Math.max(0, stageBox.bottom - tools.top);
       }
       if (barBox) next.top = Math.max(0, barBox.getBoundingClientRect().bottom - stageBox.top);
       cancelAnimationFrame(frame);
@@ -429,13 +442,28 @@
         if (sideInset.left !== next.left) sideInset.left = next.left;
         if (sideInset.right !== next.right) sideInset.right = next.right;
         if (topInset !== next.top) topInset = next.top;
+        if (clear.left !== nextClear.left) clear.left = nextClear.left;
+        if (clear.right !== nextClear.right) clear.right = nextClear.right;
       });
     };
     const ro = new ResizeObserver(read);
     for (const target of [el, stageEl, ...open.map(regionBox), barBox])
       if (target) ro.observe(target);
+    // The toolbar may come, go or be replaced inside its snippet
+    const followTools = () => {
+      const box = toolsSeat?.firstElementChild ?? null;
+      if (box === toolsBox) return;
+      if (toolsBox) ro.unobserve(toolsBox);
+      toolsBox = box;
+      if (box) ro.observe(box);
+      else read();
+    };
+    followTools();
+    const mo = new MutationObserver(followTools);
+    if (toolsSeat) mo.observe(toolsSeat, { childList: true });
     return () => {
       ro.disconnect();
+      mo.disconnect();
       cancelAnimationFrame(frame);
     };
   });
@@ -538,6 +566,8 @@
   style:--kata-shell-lift="{lift}px"
   style:--kata-shell-top={topFloats ? `calc(${topH}px + var(--kata-gap-md))` : undefined}
   style:--kata-shell-dock={dockHeight === undefined ? undefined : `${dockHeight}px`}
+  style:--kata-shell-clear-left="{clear.left}px"
+  style:--kata-shell-clear-right="{clear.right}px"
   style:--kata-shell-inset-top="{inset.top}px"
   style:--kata-shell-inset-right="{inset.right}px"
   style:--kata-shell-inset-bottom="{inset.bottom}px"
@@ -734,7 +764,10 @@
     height: 0;
   }
   // A pane floating over the stage: a panel wide, and as tall as its content up to the stage's
-  // height less gap-md above and below (the dock is under the stage, so it is already left out).
+  // height less gap-md above and below (the dock is under the stage, so it is already left out), or
+  // up to gap-md above the toolbar when it is over a part of the toolbar's width. On a stage so low
+  // that this leaves less than three toolbars, a pane keeps that height, or the stage's, instead: it
+  // would hold little more than its head, and the tools have their keys.
   // It covers nothing more than itself, so the stage takes the pointer around it. At 48rem two
   // panes and the three gaps around them fill the stage exactly.
   .stage > :global([data-role='floating']) {
@@ -743,7 +776,16 @@
     flex-direction: column;
     width: var(--kata-width-panel);
     max-width: calc(100% - #{gap(md)} * 2);
-    max-height: calc(100% - #{gap(md)} * 2);
+    max-height: max(
+      min(100% - #{gap(md)} * 2, #{h(toolbar)} * 3),
+      100% - var(--kata-shell-clear, 0px) - #{gap(md)} * 2
+    );
+  }
+  .stage > :global([data-role='floating']:has(> [data-region='left'])) {
+    --kata-shell-clear: var(--kata-shell-clear-left);
+  }
+  .stage > :global([data-role='floating']:has(> [data-region='right'])) {
+    --kata-shell-clear: var(--kata-shell-clear-right);
   }
   // The Fab's place on a narrow screen: gap-md from the right and from the top of the sheets
   .fab-seat {

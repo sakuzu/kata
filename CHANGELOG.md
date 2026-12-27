@@ -59,6 +59,10 @@ a row by its grip only.
   away, and what was pressed moved from the pointer: a button or a tab had
   to be pressed twice. The edit is committed as before, and the box stays
   until the press is over.
+- Fixed: a side region floating over the stage in Shell no longer covers
+  the toolbar. On a stage too narrow for the whole toolbar between the
+  panes, a pane over a part of it ends gap-md above it, and the tools at
+  its ends can be pressed.
 
 ## [1.11.0] - 2026-12-20
 
