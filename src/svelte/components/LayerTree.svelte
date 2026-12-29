@@ -517,6 +517,9 @@
       focusRow(id);
     });
   }
+  // With the id as it is now: the node may be gone from the application's data by then
+  const renameEnd = (id: string) => () => endRename(id);
+
   // ---- Keys ----
   function rowOf(id: string): HTMLElement | undefined {
     return root?.querySelector<HTMLElement>(
@@ -782,7 +785,7 @@
         placeholder={getMessages().rename}
         bind:editing={typing}
         onCommit={(v) => onrename?.(node.id, v)}
-        onclose={() => endRename(node.id)}
+        onclose={renameEnd(node.id)}
       />
     </span>
   {:else}

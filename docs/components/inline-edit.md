@@ -46,7 +46,8 @@ ends the edit, the text is committed at once and the box keeps its place
 until the press is over, so that what is pressed gets its click; `onclose`
 tells when the box is gone, for a caller that puts something else in its
 place. It is also called right after the InlineEdit was removed in the
-middle of an edit; an `editing` that is bound may then still be `true`.
+middle of an edit; what the listener reads is as it is after the removal,
+and an `editing` that is bound may still be `true`.
 
 ## Example
 

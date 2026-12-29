@@ -126,10 +126,12 @@
     }
   });
   // The box goes with the component too, when the application takes it away in the middle of an
-  // edit. It is told after that: a listener called in the teardown would read the application's
-  // state as it was before the change
+  // edit. The listener it had is told after that: called in the teardown, it would read the
+  // application's state as it was before the change
   $effect(() => () => {
-    if (wasOpen) queueMicrotask(() => onclose?.());
+    if (!wasOpen) return;
+    const tell = onclose;
+    queueMicrotask(() => tell?.());
   });
 
   function onblur() {
