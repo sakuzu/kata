@@ -98,44 +98,55 @@
   ]);
   let ownSelected = $state<string[]>([]);
   let ownExpanded = $state<string[]>(['ink', 'archive']);
-  const findOwn = (id: string, list = own): TreeNode | undefined => {
-    for (const n of list) {
-      if (n.id === id) return n;
-      const inner = n.children && findOwn(id, n.children);
-      if (inner) return inner;
-    }
-    return undefined;
-  };
+  let ownPressed = $state('');
+
+  // Groups that go into other groups
+  const folder = (id: string, name: string, children: TreeNode[]): TreeNode => ({
+    id,
+    kind: 'group',
+    name,
+    icon: Folder,
+    visible: true,
+    locked: false,
+    children,
+  });
+  let nested = $state<TreeNode[]>([
+    folder('garden', 'Garden', [
+      folder('beds', 'Beds', [shape('roses', 'Roses', 'polygon', '#c2393f')]),
+      shape('fence', 'Fence', 'polyline', '#d9a441'),
+    ]),
+    folder('house', 'House', [shape('door', 'Door', 'point', '#8a5cf6')]),
+    folder('fixed', 'Fixed (takes nothing)', []),
+  ]);
+  let nestedSelected = $state<string[]>([]);
+  let nestedExpanded = $state<string[]>(['garden', 'beds', 'house', 'fixed']);
+
   let selected = $state<string[]>(['river']);
   let expanded = $state<string[]>(['sketch', 'trees', 'notes']);
   let last = $state('');
 
-  function find(id: string, list = nodes): TreeNode | undefined {
+  // The list a node is in, and the node
+  function listOf(id: string, list: TreeNode[]): TreeNode[] | undefined {
+    if (list.some((n) => n.id === id)) return list;
     for (const n of list) {
-      if (n.id === id) return n;
-      const inner = n.children && find(id, n.children);
+      const inner = n.children && listOf(id, n.children);
       if (inner) return inner;
     }
     return undefined;
   }
-  function parentList(id: string, list = nodes): TreeNode[] | undefined {
-    for (const n of list) {
-      if (n.id === id) return list;
-      const inner = n.children && parentList(id, n.children);
-      if (inner) return inner;
-    }
-    return undefined;
-  }
+  const find = (id: string, list = nodes) => listOf(id, list)?.find((n) => n.id === id);
 
   // The application applies a move to its own data; the tree is drawn again from it
-  function move(m: TreeMove) {
-    const from = parentList(m.id);
-    const node = find(m.id);
-    const to = m.parentId ? find(m.parentId)?.children : nodes;
-    if (!from || !node || !to) return;
-    from.splice(from.indexOf(node), 1);
-    to.splice(m.index, 0, node);
-    last = `${node.name} moved to ${m.parentId ? find(m.parentId)?.name : 'the top'}`;
+  function move({ id, parentId, index }: TreeMove, list = nodes): TreeNode | undefined {
+    const from = listOf(id, list);
+    const to = parentId === null ? list : find(parentId, list)?.children;
+    if (!from || !to) return undefined;
+    const [node] = from.splice(
+      from.findIndex((n) => n.id === id),
+      1,
+    );
+    to.splice(index, 0, node);
+    return node;
   }
 
   function add(id: string) {
@@ -174,7 +185,10 @@
           const n = find(id);
           if (n) n.name = name;
         }}
-        onmove={move}
+        onmove={(m) => {
+          const node = move(m);
+          if (node) last = `${node.name} moved to ${m.parentId ? find(m.parentId)?.name : 'the top'}`;
+        }}
         addMenu={[
           { id: 'layer', label: 'Layer' },
           { id: 'group', label: 'Group', disabled: true },
@@ -217,11 +231,7 @@
           const n = flat.find((x) => x.id === id);
           if (n) n.visible = v;
         }}
-        onmove={(m) => {
-          const i = flat.findIndex((x) => x.id === m.id);
-          const [n] = flat.splice(i, 1);
-          flat.splice(m.index, 0, n);
-        }}
+        onmove={(m) => move(m, flat)}
       >
         {#snippet actions()}
           <Button variant="ghost" icon aria-label="Duplicate"><Icon name="copy" /></Button>
@@ -241,19 +251,15 @@
         bind:expanded={ownExpanded}
         actionsAfter
         onvisible={(id, v) => {
-          const n = findOwn(id);
+          const n = find(id, own);
           if (n) n.visible = v;
         }}
         onlock={(id, v) => {
-          const n = findOwn(id);
+          const n = find(id, own);
           if (n) n.locked = v;
         }}
-        onmove={(m) => {
-          if (m.parentId) return;
-          const i = own.findIndex((x) => x.id === m.id);
-          const [n] = own.splice(i, 1);
-          own.splice(m.index, 0, n);
-        }}
+        onpress={(id) => (ownPressed = find(id, own)?.name ?? '')}
+        onmove={(m) => move(m, own)}
       >
         {#snippet actions()}
           <Button variant="ghost" icon aria-label="More"><Icon name="ellipsis" /></Button>
@@ -262,6 +268,23 @@
           {#if node.current}<Text role="caption" muted>New shapes go into this layer.</Text>{/if}
         {/snippet}
       </LayerTree>
+    </Surface>
+    <Text role="caption" muted>
+      {ownPressed ? `Pressed ${ownPressed}` : 'Press the title block: it is not selected, the application is told'}
+    </Text>
+  </Case>
+  <Case label="allowNesting: a group goes into another group; canDrop: the application's own rule refuses the last one">
+    <Surface width="22.5rem">
+      <LayerTree
+        label="Groups"
+        head={false}
+        nodes={nested}
+        bind:selected={nestedSelected}
+        bind:expanded={nestedExpanded}
+        allowNesting
+        canDrop={(_, parent) => parent?.id !== 'fixed'}
+        onmove={(m) => move(m, nested)}
+      />
     </Surface>
   </Case>
 </Example>

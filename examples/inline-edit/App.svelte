@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Block, InlineEdit, Stack } from '@sakuzu/kata/svelte';
+  import { Block, Button, InlineEdit, Row, Stack, Text } from '@sakuzu/kata/svelte';
   import Case from '../_shared/Case.svelte';
   import Example from '../_shared/Example.svelte';
   import Small from '../_shared/Small.svelte';
@@ -7,6 +7,10 @@
 
   let title = $state('Quarterly plan');
   let description = $state('');
+  let name = $state('Riverside');
+  let renaming = $state(false);
+  let told = $state('Nothing yet');
+  let saves = $state(0);
   let notes = $state('The first line of the notes.\nThe second line.');
 </script>
 
@@ -28,6 +32,26 @@
         <Stack gap="sm">
           <InlineEdit bind:value={title} title placeholder="Add a title" label="Title" onCommit={() => {}} />
           <InlineEdit bind:value={notes} multiline placeholder="Add notes" label="Notes" onCommit={() => {}} />
+        </Stack>
+      </Block>
+    </Surface>
+  </Case>
+  <Case label="editing: the application starts the edit; onCommit tells the new text; one press on a button below ends the edit and presses the button">
+    <Surface width="22.5rem">
+      <Block>
+        <Stack gap="md">
+          <InlineEdit
+            bind:value={name}
+            bind:editing={renaming}
+            placeholder="Add a name"
+            label="Name of the drawing"
+            onCommit={(text) => (told = `Renamed to ${text}`)}
+          />
+          <Row wrap>
+            <Button onclick={() => (renaming = true)}>Rename</Button>
+            <Button onclick={() => (saves += 1)}>Save</Button>
+          </Row>
+          <Text role="caption" muted>{told}; saved {saves} times</Text>
         </Stack>
       </Block>
     </Surface>

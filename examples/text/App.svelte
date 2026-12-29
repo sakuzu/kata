@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Stack, Text } from '@sakuzu/kata/svelte';
+  import { Badge, Stack, Text } from '@sakuzu/kata/svelte';
   import Case from '../_shared/Case.svelte';
   import Example from '../_shared/Example.svelte';
 </script>
@@ -36,6 +36,19 @@
         <Text lines={2}>A comment that runs over more than two lines is cut after the second line with an ellipsis.</Text>
       </div>
       <Text wrap>{'Line breaks\nare kept.'}</Text>
+    </Stack>
+  </Case>
+  <Case label="end: a mark at the end of the first line; when the text wraps it stays there, and in a narrow place it goes under the text">
+    <Stack gap="md">
+      <Text role="h2">Team plan{#snippet end()}<Badge>Current</Badge>{/snippet}</Text>
+      <div style:max-width="16rem">
+        <Text role="h2" wrap>
+          Drawings for the riverside garden{#snippet end()}<Badge>Shared</Badge>{/snippet}
+        </Text>
+      </div>
+      <div style:max-width="7rem">
+        <Text>Drawings{#snippet end()}<Badge>Read only</Badge>{/snippet}</Text>
+      </div>
     </Stack>
   </Case>
   <Case label="as a link">

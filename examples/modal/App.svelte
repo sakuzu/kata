@@ -4,6 +4,8 @@
     Block,
     Button,
     Field,
+    List,
+    ListItem,
     Modal,
     Row,
     Stack,
@@ -18,6 +20,8 @@
   let name = $state('');
   let inlineName = $state('Quarterly plan');
   let step = $state(1);
+  let listOpen = $state(false);
+  let template = $state('Blank');
 </script>
 
 <Example>
@@ -53,6 +57,27 @@
         </Stack>
       </Block>
       {#snippet cancel()}<Button>Close</Button>{/snippet}
+    </Modal>
+  </Case>
+  <Case label="flush with a list, over the page: below 48rem it fills the screen, Use moves into the head and the other actions under the list">
+    <Row><Button onclick={() => (listOpen = true)}>Choose a template…</Button></Row>
+    <Modal bind:open={listOpen} title="Choose a template" flush>
+      <List>
+        {#each ['Blank', 'Site plan', 'Storyboard'] as name (name)}
+          <ListItem
+            columns="minmax(0, 1fr)"
+            sel={template === name}
+            onclick={() => (template = name)}
+          >
+            <span>{name}</span>
+          </ListItem>
+        {/each}
+      </List>
+      {#snippet lead()}<Button onclick={() => (template = 'Blank')}>Reset</Button>{/snippet}
+      {#snippet cancel()}<Button onclick={() => (listOpen = false)}>Cancel</Button>{/snippet}
+      {#snippet primary()}
+        <Button variant="primary" onclick={() => (listOpen = false)}>Use</Button>
+      {/snippet}
     </Modal>
   </Case>
   <Case label="Steps in the band under the head, and a status on the left of the Footer">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import {
     Block,
     Button,
@@ -17,6 +18,7 @@
   import Example from '../_shared/Example.svelte';
 
   let dock = $state(160);
+  let scroller = $state<HTMLElement>();
 </script>
 
 <Example>
@@ -75,6 +77,33 @@
         <Panel side="panel" fit>
           {#snippet head()}<Toolbar title="Selection" rule />{/snippet}
           <Block><Text>Two shapes are selected.</Text></Block>
+        </Panel>
+      </div>
+    </div>
+  </Case>
+  <Case label="scroller: the element that scrolls, for a button that goes back to the top">
+    <div class="frame short">
+      <div class="side">
+        <Panel side="panel" label="Shapes" bind:scroller>
+          {#snippet head()}
+            <Toolbar title="Shapes" rule tail>
+              {#snippet end()}
+                <Button
+                  variant="ghost"
+                  icon
+                  aria-label="Back to the top"
+                  onclick={() => scroller?.scrollTo({ top: 0 })}
+                >
+                  <Icon name={ChevronUp} />
+                </Button>
+              {/snippet}
+            </Toolbar>
+          {/snippet}
+          <Tree label="Shapes" flat>
+            {#each { length: 12 }, i (i)}
+              <TreeRow grip={false} onclick={() => {}}>Shape {i + 1}</TreeRow>
+            {/each}
+          </Tree>
         </Panel>
       </div>
     </div>

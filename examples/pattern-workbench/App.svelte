@@ -17,12 +17,14 @@
     Kebab,
     LayerTree,
     Panel,
+    SectionHeader,
     SelectionSummary,
     Shell,
     type Shortcut,
     Text,
     Toolbar,
     Topbar,
+    type TreeMove,
     type TreeNode,
   } from '@sakuzu/kata/svelte';
   import Case from '../_shared/Case.svelte';
@@ -63,13 +65,25 @@
   let tool = $state('select');
   let style = $state<Record<string, Record<string, unknown>>>({});
 
-  function find(id: string, list = nodes): TreeNode | undefined {
+  // The list a node is in, and the node
+  function listOf(id: string, list = nodes): TreeNode[] | undefined {
+    if (list.some((n) => n.id === id)) return list;
     for (const n of list) {
-      if (n.id === id) return n;
-      const inner = n.children && find(id, n.children);
+      const inner = n.children && listOf(id, n.children);
       if (inner) return inner;
     }
     return undefined;
+  }
+  const find = (id: string) => listOf(id)?.find((n) => n.id === id);
+  function move({ id, parentId, index }: TreeMove) {
+    const from = listOf(id);
+    const to = parentId === null ? nodes : find(parentId)?.children;
+    if (!from || !to) return;
+    const [node] = from.splice(
+      from.findIndex((n) => n.id === id),
+      1,
+    );
+    to.splice(index, 0, node);
   }
   const one = $derived(selected.length === 1 ? find(selected[0]) : undefined);
   const fields = $derived<FieldSpec[]>(
@@ -194,6 +208,12 @@
         const n = find(id);
         if (n) n.name = name;
       }}
+      onlock={(id, v) => {
+        const n = find(id);
+        if (n) n.locked = v;
+      }}
+      onmove={move}
+      canDrop={(node, parent) => (node.kind === 'layer') === (parent === null)}
     />
   </Panel>
 {/snippet}
@@ -206,7 +226,9 @@
       onclose={() => (selected = [])}
     >
       {#snippet fields()}
-        <FieldList fields={shared} onchange={change} />
+        <SectionHeader label="Style">
+          <FieldList fields={shared} onchange={change} />
+        </SectionHeader>
       {/snippet}
     </SelectionSummary>
   {:else if one}

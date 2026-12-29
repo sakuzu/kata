@@ -7,6 +7,7 @@
     Modal,
     Row,
     Select,
+    Text,
     Textarea,
     TextInput,
   } from '@sakuzu/kata/svelte';
@@ -29,6 +30,22 @@
   // The same form in a real modal
   let open = $state(false);
   let modalName = $state('');
+  let modalTried = $state(false);
+  let created = $state('');
+  const modalError = $derived(
+    modalTried && !modalName.trim() ? 'Give the document a name.' : undefined,
+  );
+  function start() {
+    modalName = '';
+    modalTried = false;
+    open = true;
+  }
+  function create() {
+    modalTried = true;
+    if (!modalName.trim()) return;
+    created = modalName.trim();
+    open = false;
+  }
 </script>
 
 <Example>
@@ -50,16 +67,17 @@
       {/snippet}
     </Modal>
   </Case>
-  <Case label="The same form over the page, with a notice at the top of the body">
-    <Row><Button onclick={() => (open = true)}>New document…</Button></Row>
+  <Case label="The same over the page, with a notice at the top of the body: Create closes it only when the name is given">
+    <Row><Button onclick={start}>New document…</Button></Row>
+    {#if created}<Text role="caption" muted>Created {created}</Text>{/if}
     <Modal bind:open title="New document">
       <Banner tone="info">The document is created in the current folder.</Banner>
-      <Field label="Name" for="form-modal-name">
-        <TextInput id="form-modal-name" bind:value={modalName} />
+      <Field label="Name" for="form-modal-name" error={modalError}>
+        <TextInput id="form-modal-name" bind:value={modalName} error={!!modalError} />
       </Field>
       {#snippet cancel()}<Button onclick={() => (open = false)}>Cancel</Button>{/snippet}
       {#snippet primary()}
-        <Button variant="primary" onclick={() => (open = false)}>Create</Button>
+        <Button variant="primary" onclick={create}>Create</Button>
       {/snippet}
     </Modal>
   </Case>

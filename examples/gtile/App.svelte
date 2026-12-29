@@ -17,6 +17,9 @@
         {#snippet thumb()}<Thumbnail size="full" src={picture} />{/snippet}
         <Text clamp>Riverside plan</Text>
         <Text role="caption">3 days ago</Text>
+        {#snippet actions()}
+          <Button variant="ghost" icon aria-label="More"><Icon name={Ellipsis} /></Button>
+        {/snippet}
       </Gtile>
       <Gtile label="Site survey" sel={picked === 'b'} onclick={() => (picked = 'b')}>
         {#snippet thumb()}<Thumbnail size="full" />{/snippet}

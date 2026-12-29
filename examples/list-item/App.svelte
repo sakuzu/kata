@@ -19,6 +19,7 @@
   let on = $state(true);
   let snap = $state(true);
   let shared = $state(false);
+  let told = $state('Nothing pressed');
 </script>
 
 <Example>
@@ -39,6 +40,34 @@
         </ListItem>
       </List>
     </Surface>
+  </Case>
+  <Case label="A button inside an item that is pressed: its click goes on to the item unless the button stops it">
+    <Surface width="22.5rem">
+      <List>
+        {#each ['Riverside plan', 'Site survey'] as name (name)}
+          <ListItem
+            columns="auto minmax(0, 1fr) auto"
+            tail
+            onclick={() => (told = `Opened ${name}`)}
+          >
+            <Icon name={FileText} />
+            <Text clamp>{name}</Text>
+            <Button
+              variant="ghost"
+              icon
+              aria-label="Duplicate {name}"
+              onclick={(e) => {
+                e.stopPropagation();
+                told = `Duplicated ${name}`;
+              }}
+            >
+              <Icon name="copy" />
+            </Button>
+          </ListItem>
+        {/each}
+      </List>
+    </Surface>
+    <Text role="caption" muted>{told}</Text>
   </Case>
   <Case label="Plain items with lines between them">
     <Surface width="22.5rem">

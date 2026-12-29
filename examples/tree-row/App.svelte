@@ -15,17 +15,34 @@
   <Case label="Depths, a row that opens, the selected row, the grip always shown">
     <Surface width="22.5rem">
       <Tree label="Contents">
-        <TreeRow expandable bind:expanded={open} gripShow>Background</TreeRow>
+        <TreeRow
+          expandable
+          bind:expanded={open}
+          gripShow
+          aria-posinset={1}
+          aria-setsize={2}
+        >
+          Background
+        </TreeRow>
         {#if open}
-          <TreeRow depth={1} gripShow>Sky</TreeRow>
-          <TreeRow depth={1} sel gripShow onclick={() => {}}>Hills</TreeRow>
-          <TreeRow depth={2} gripShow>Tree line</TreeRow>
+          <TreeRow depth={1} gripShow aria-posinset={1} aria-setsize={2}>Sky</TreeRow>
+          <TreeRow
+            depth={1}
+            sel
+            gripShow
+            onclick={() => {}}
+            aria-posinset={2}
+            aria-setsize={2}
+          >
+            Hills
+          </TreeRow>
+          <TreeRow depth={2} gripShow aria-posinset={1} aria-setsize={1}>Tree line</TreeRow>
         {/if}
-        <TreeRow gripShow>Figures</TreeRow>
+        <TreeRow gripShow aria-posinset={2} aria-setsize={2}>Figures</TreeRow>
       </Tree>
     </Surface>
   </Case>
-  <Case label="States: hidden, dimmed (a parent is hidden), dragging">
+  <Case label="States: hidden, dimmed (a parent is hidden), dragging, and the group a dragged row would go into (data-drop-into)">
     <Surface width="22.5rem">
       <Tree label="States">
         <TreeRow hidden>
@@ -36,6 +53,7 @@
         </TreeRow>
         <TreeRow depth={1} dimmed>Under a hidden row</TreeRow>
         <TreeRow dragging>Being dragged</TreeRow>
+        <TreeRow expandable data-drop-into>Takes the dragged row</TreeRow>
       </Tree>
     </Surface>
   </Case>

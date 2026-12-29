@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, Icon, PageHeader } from '@sakuzu/kata/svelte';
+  import { Button, Crumbs, Icon, PageHeader } from '@sakuzu/kata/svelte';
   import Case from '../_shared/Case.svelte';
   import Example from '../_shared/Example.svelte';
 </script>
@@ -13,7 +13,16 @@
   </Case>
   <Case label="With a trail and a button beside the title">
     <PageHeader title="Quarterly plan" note="Edited today.">
-      {#snippet crumbs()}<a href="#team">Team</a><span>/</span><a href="#documents">Documents</a>{/snippet}
+      {#snippet crumbs()}
+        <Crumbs
+          label="Where the document is"
+          current={false}
+          items={[
+            { label: 'Team', href: '#team' },
+            { label: 'Documents', href: '#documents' },
+          ]}
+        />
+      {/snippet}
       {#snippet titleEnd()}
         <Button variant="ghost" icon aria-label="Rename"><Icon name="sticky-note" /></Button>
       {/snippet}

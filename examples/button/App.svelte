@@ -53,6 +53,7 @@
     <Row wrap>
       <Button variant="primary" aria-haspopup="menu" aria-expanded="true">Create</Button>
       <Button aria-haspopup="menu" aria-expanded="true">Process</Button>
+      <Button variant="danger" aria-haspopup="menu" aria-expanded="true">Delete…</Button>
     </Row>
   </Case>
   <Case label="Tooltips: the name of an icon button with its key, and a text button with tip">

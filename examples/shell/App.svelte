@@ -81,6 +81,10 @@
   let besideRight = $state(true);
   let besideLayout = $state<ShellLayout>();
   let narrowLeft = $state(true);
+  let fixedLeft = $state(true);
+  let longSelected = $state(0);
+  let overLeft = $state(true);
+  let pressed = $state(0);
   let restLeft = $state(false);
   let restRight = $state(false);
   let restStage = $state<SheetStage>('half');
@@ -147,6 +151,17 @@
       <TreeRow depth={1} sel={selected === 'hill'} onclick={() => (selected = 'hill')}>Hill</TreeRow>
       <TreeRow>Figures</TreeRow>
       <TreeRow>Notes</TreeRow>
+    </Tree>
+  </Panel>
+{/snippet}
+
+{#snippet longContents()}
+  <Panel label="Contents">
+    {#snippet head()}<Toolbar title="Contents" rule />{/snippet}
+    <Tree label="Contents">
+      {#each { length: 20 }, i (i)}
+        <TreeRow sel={longSelected === i} onclick={() => (longSelected = i)}>Shape {i + 1}</TreeRow>
+      {/each}
     </Tree>
   </Panel>
 {/snippet}
@@ -254,6 +269,34 @@
     <Row>
       <Button onclick={() => (loading = !loading)}>{loading ? 'Finish loading' : 'Load again'}</Button>
     </Row>
+  </Case>
+  <Case label="narrow set to false: the panel floats at any width, and ends above the toolbar where it would cover a tool">
+    <div class="frame fixed">
+      <Shell
+        narrow={false}
+        bind:leftOpen={fixedLeft}
+        leftReopen={{ icon: PanelLeft, label: 'Show the contents' }}
+        leftLabel="Contents"
+        left={longContents}
+        stage={surface}
+        bottom={toolbar}
+      />
+    </div>
+  </Case>
+  <Case label="overlay: over a surface the page owns; a press beside the panel and the toolbar reaches it">
+    <div class="frame">
+      <button type="button" class="under" onclick={() => (pressed += 1)}>
+        The surface of the page, pressed {pressed} times
+      </button>
+      <Shell
+        overlay
+        bind:leftOpen={overLeft}
+        leftReopen={{ icon: PanelLeft, label: 'Show the contents' }}
+        leftLabel="Contents"
+        left={contents}
+        bottom={toolbar}
+      />
+    </div>
   </Case>
   <Case label="narrow: a shell in the narrow form at any width">
     <div class="frame">
@@ -394,6 +437,19 @@
   }
   .frame.short {
     height: 16rem;
+  }
+  .frame.fixed {
+    max-width: 40rem;
+  }
+  /* What the page itself draws under the shell */
+  .under {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: none;
+    color: var(--kata-color-text);
+    font: inherit;
+    cursor: pointer;
   }
   /* A plain drawing surface with a grid */
   .grid {

@@ -11,7 +11,9 @@
   <Case label="Removable values (press ✕)">
     <Row wrap>
       {#each values as v (v)}
-        <Chip onremove={() => (values = values.filter((x) => x !== v))}>{v}</Chip>
+        <Chip removeLabel="Remove {v}" onremove={() => (values = values.filter((x) => x !== v))}>
+          {v}
+        </Chip>
       {/each}
     </Row>
   </Case>
