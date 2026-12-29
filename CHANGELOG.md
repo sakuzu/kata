@@ -94,7 +94,7 @@ to change and what to check.
 - Fixed: a Modal with `flush` shows its `lead`, `status` and `secondary`
   on a narrow screen, under the content. They were left out.
 - Fixed: the actions of a Gtile with a picture stand at the bottom right
-  of the picture in a tile narrower than 24rem.
+  of the picture on a screen (or in a Shell) narrower than 24rem.
 - Fixed: a CommentComposer with `autofocus` takes the focus once. It took
   it again when what a focus listener of the page read changed.
 - Fixed: Dropdown no longer calls `onOpenChange` again when a state the

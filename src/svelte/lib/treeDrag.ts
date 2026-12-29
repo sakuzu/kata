@@ -312,9 +312,15 @@ export class TreeDrag {
     this.#stopEating();
   }
 
-  /** Works out the drop again at the last pointer position (the rows changed or scrolled) */
+  /**
+   * Works out the drop again at the last pointer position: the rows changed. A group that opened
+   * may have made another element the one that scrolls
+   */
   refresh(): void {
-    if (this.#dragging) this.#update();
+    if (!this.#dragging) return;
+    this.#follow();
+    this.#update();
+    this.#autoScroll();
   }
 
   #onMove = (e: PointerEvent) => {
@@ -363,7 +369,9 @@ export class TreeDrag {
     this.#finish(false);
   };
 
-  #onScroll = () => this.refresh();
+  #onScroll = () => {
+    if (this.#dragging) this.#update();
+  };
 
   #noDefault = (e: Event) => e.preventDefault();
 
@@ -420,15 +428,22 @@ export class TreeDrag {
     } catch {
       // The pointer is gone already; the window still hears it
     }
-    this.#scroller = this.#o.scroller();
-    // The page's own scrolling is told to the window, not to the root element
-    this.#scrollTarget =
-      this.#scroller && this.#scroller === document.scrollingElement ? window : this.#scroller;
-    this.#scrollTarget?.addEventListener('scroll', this.#onScroll);
+    this.#follow();
     window.addEventListener('keydown', this.#onKey, true);
     window.getSelection?.()?.removeAllRanges();
     this.#o.start(press.id, e.clientX, e.clientY);
     return true;
+  }
+
+  // The element that scrolls with the rows, and its scrolling
+  #follow(): void {
+    const el = this.#o.scroller();
+    if (el === this.#scroller) return;
+    this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
+    this.#scroller = el;
+    // The page's own scrolling is told to the window, not to the root element
+    this.#scrollTarget = el && el === document.scrollingElement ? window : el;
+    this.#scrollTarget?.addEventListener('scroll', this.#onScroll);
   }
 
   #update(): void {

@@ -41,7 +41,7 @@
   } = $props();
 </script>
 
-<!-- The root is a container. The element that is pressed covers the whole tile, and the actions
+<!-- The element that is pressed covers the whole tile, and the actions
      sit above it, so that nothing pressable is inside something pressable -->
 <div class="gtile" class:sel data-role="card" data-outline>
   {#if href}

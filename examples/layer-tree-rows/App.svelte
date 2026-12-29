@@ -36,11 +36,23 @@
   let hidden = $state.raw<ReadonlySet<string>>(new Set());
   let added = 0;
 
+  // The position of each row that shows. The tree asks for positions often, so they are looked up
+  // instead of searched for; they change with the layers only, not with the selection
+  const positions = $derived.by(() => {
+    const found = new Map<string, number>();
+    for (const l of layers) {
+      found.set(l.id, found.size);
+      if (l.open) for (const id of l.items) found.set(id, found.size);
+    }
+    return found;
+  });
+
   // The rows that show, read by position: nothing is made for a row that is not drawn
   function sourceOf(): TreeSource {
     const list = layers;
     const chosen = selected;
     const off = hidden;
+    const places = positions;
     const starts: number[] = [];
     let count = 0;
     for (const l of list) {
@@ -74,14 +86,7 @@
       count,
       rows: (start, end) =>
         Array.from({ length: Math.max(0, Math.min(end, count) - start) }, (_, i) => row(start + i)),
-      indexOf(id) {
-        for (const [k, l] of list.entries()) {
-          if (l.id === id) return starts[k];
-          const at = l.open ? l.items.indexOf(id) : -1;
-          if (at >= 0) return starts[k] + 1 + at;
-        }
-        return -1;
-      },
+      indexOf: (id) => places.get(id) ?? -1,
     };
   }
   const source = $derived(sourceOf());

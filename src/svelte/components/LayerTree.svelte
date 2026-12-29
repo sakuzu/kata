@@ -510,8 +510,9 @@
   function endRename(id: string) {
     if (renaming !== id) return;
     renaming = null;
-    // The focus returns to the row, unless it went somewhere else
+    // The focus returns to the row, unless it went somewhere else or the row is gone
     void tick().then(() => {
+      if (src.indexOf(id) < 0) return;
       if (document.activeElement && document.activeElement !== document.body) return;
       focusRow(id);
     });

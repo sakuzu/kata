@@ -115,6 +115,37 @@ test('held at the bottom edge, the page scrolls to the end of the list and stops
   await page.mouse.up();
 });
 
+test('an element that starts to scroll during the drag, as a group opens, scrolls at its edge', async ({
+  page,
+}) => {
+  await page.goto('/layer-tree/', { waitUntil: 'networkidle' });
+  const t = tree(page);
+  await rowOf(t, 'sketch').getByRole('button').first().click();
+  await expect(rowOf(t, 'river')).toHaveCount(0);
+  // The frame of the tree, as tall as the rows there are now
+  const frame = t.locator('xpath=ancestor::*[@data-role="surface"]');
+  await frame.evaluate((el) => {
+    el.style.height = `${el.offsetHeight + 1}px`;
+    el.style.overflow = 'auto';
+  });
+  const top = () => frame.evaluate((el) => el.scrollTop);
+  const from = await rowOf(t, 'to-pond').boundingBox();
+  const over = await rowOf(t, 'sketch').boundingBox();
+  const box = await frame.boundingBox();
+  if (!from || !over || !box) throw new Error('no box');
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, over.y + over.height / 2, { steps: 8 });
+  // Held over the closed group, it opens and its rows no longer fit
+  await expect(rowOf(t, 'river')).toBeVisible();
+  expect(await top()).toBe(0);
+  await page.mouse.move(x, box.y + box.height - 4, { steps: 4 });
+  await expect.poll(top).toBeGreaterThan(20);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 // 10,000 rows in a panel (layer-tree-rows): only the rows in sight are in the DOM
 test.describe('many rows', () => {
   const panel = (page: Page) => page.locator('section[data-role="panel"] > .scroll');

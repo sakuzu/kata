@@ -79,6 +79,19 @@ describe('InlineEdit', () => {
     expect(onCommit).toHaveBeenCalledWith('A\nB');
   });
 
+  it('calls onclose once when it is taken away while it is edited, and not when it is only read', async () => {
+    const onclose = vi.fn();
+    const props = { value: 'Plan', placeholder: 'Name', onCommit: vi.fn(), onclose };
+    const read = render(InlineEdit, props);
+    read.unmount();
+    expect(onclose).not.toHaveBeenCalled();
+    const edited = render(InlineEdit, props);
+    await fireEvent.click(edited.getByRole('button', { name: 'Name' }));
+    await tick();
+    edited.unmount();
+    expect(onclose).toHaveBeenCalledOnce();
+  });
+
   it('keeps the box until the press that takes the focus away is over, and commits at once', async () => {
     const onCommit = vi.fn();
     const onclose = vi.fn();

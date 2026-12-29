@@ -47,8 +47,9 @@ called on the close event of the dialog, a moment after it closes; when the
 modal opens again before that, it is not called for the time before. Escape,
 the close button and a press on the scrim close it (a confirmation ignores
 the scrim, a persistent modal ignores all three). Below 48rem it fills the
-screen: the close button (or back) starts the head, unless the modal is
-persistent, and the primary action ends it. `lead`, `status` and `secondary`
+screen: back, or the close button of a modal that is not persistent, starts
+the head, and the primary action ends it, or `status` when there is no
+primary action. `lead`, `secondary` and the `status` beside a primary action
 move to the end of the body, in a [Block](block.md) of their own with
 `flush`. `cancel` does not show, since the close button does its work, nor
 does `secondary` with `onback`: give the way out of a persistent modal as

@@ -117,13 +117,17 @@
   });
 
   let wasOpen = false;
+  function closed() {
+    if (!wasOpen) return;
+    wasOpen = false;
+    onclose?.();
+  }
   $effect(() => {
     if (open) wasOpen = true;
-    else if (wasOpen) {
-      wasOpen = false;
-      untrack(() => onclose?.());
-    }
+    else untrack(closed);
   });
+  // The box goes with the component too, when the application takes it away in the middle of an edit
+  $effect(() => () => closed());
 
   function onblur() {
     if (!armed) return;

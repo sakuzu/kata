@@ -309,6 +309,31 @@ describe('LayerTree', () => {
     expect(document.activeElement).toBe(getByRole('textbox', { name: 'Name' }));
   });
 
+  it('ends the edit of a name whose row leaves with the press that ends it', async () => {
+    const { container, getByRole, queryByRole } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onrename: vi.fn(),
+    });
+    await fireEvent.keyDown(row(container, 'a'), { key: 'F2' });
+    await settle();
+    const input = getByRole('textbox', { name: 'Name' });
+    // The chevron of its group: the row goes in the click, before the press is over for the box
+    const chevron = row(container, 'g1').querySelector('button') as HTMLButtonElement;
+    await fireEvent.mouseDown(chevron);
+    await fireEvent.blur(input);
+    await fireEvent.mouseUp(chevron);
+    await fireEvent.click(chevron);
+    await settle();
+    expect(container.querySelector('[data-id="a"]')).toBeNull();
+    // Opened again, it is a row like the others: its name is text, not a box or its button
+    await fireEvent.click(chevron);
+    await settle();
+    expect(queryByRole('textbox')).toBeNull();
+    expect(row(container, 'a').querySelector('.rename')).toBeNull();
+  });
+
   it('moves the focus with the arrow keys, Home and End', async () => {
     const { container } = render(LayerTree, { nodes: sample(), label: 'Layers', expanded: open });
     const b = row(container, 'b');
