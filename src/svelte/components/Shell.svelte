@@ -413,7 +413,7 @@
       at === 'beside'
         ? el.querySelector(`:scope > .body > .side.${side}`)
         : at === 'floating'
-          ? stageEl.querySelector(`:scope > [data-role='floating'] > .pane[data-region='${side}']`)
+          ? stageEl.querySelector(`:scope > .pane-seat > [data-role='floating'] > .pane[data-region='${side}']`)
               ?.parentElement
           : null;
     const barBox = barFloats ? stageEl.querySelector('.top-float')?.parentElement : null;
@@ -566,8 +566,6 @@
   style:--kata-shell-lift="{lift}px"
   style:--kata-shell-top={topFloats ? `calc(${topH}px + var(--kata-gap-md))` : undefined}
   style:--kata-shell-dock={dockHeight === undefined ? undefined : `${dockHeight}px`}
-  style:--kata-shell-clear-left="{clear.left}px"
-  style:--kata-shell-clear-right="{clear.right}px"
   style:--kata-shell-inset-top="{inset.top}px"
   style:--kata-shell-inset-right="{inset.right}px"
   style:--kata-shell-inset-bottom="{inset.bottom}px"
@@ -620,13 +618,15 @@
         {/each}
         {#if mode === 'floating'}
           {#each floating as side (side)}
-            <Floating
-              top="md"
-              left={side === 'left' ? 'md' : undefined}
-              right={side === 'right' ? 'md' : undefined}
-            >
-              <div class="pane" data-region={side}>{@render seat(side)}</div>
-            </Floating>
+            <div class="pane-seat" style:--kata-shell-clear="{clear[side]}px">
+              <Floating
+                top="md"
+                left={side === 'left' ? 'md' : undefined}
+                right={side === 'right' ? 'md' : undefined}
+              >
+                <div class="pane" data-region={side}>{@render seat(side)}</div>
+              </Floating>
+            </div>
           {/each}
         {:else if mode === 'sheet'}
           {#if dock && dockSheeted}
@@ -770,7 +770,12 @@
   // would hold little more than its head, and the tools have their keys.
   // It covers nothing more than itself, so the stage takes the pointer around it. At 48rem two
   // panes and the three gaps around them fill the stage exactly.
-  .stage > :global([data-role='floating']) {
+  // Its seat has no box of its own, so that the pane places itself against the stage; it carries
+  // what the pane leaves to the toolbar (--kata-shell-clear)
+  .pane-seat {
+    display: contents;
+  }
+  .pane-seat > :global([data-role='floating']) {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -780,12 +785,6 @@
       min(100% - #{gap(md)} * 2, #{h(toolbar)} * 3),
       100% - var(--kata-shell-clear, 0px) - #{gap(md)} * 2
     );
-  }
-  .stage > :global([data-role='floating']:has(> [data-region='left'])) {
-    --kata-shell-clear: var(--kata-shell-clear-left);
-  }
-  .stage > :global([data-role='floating']:has(> [data-region='right'])) {
-    --kata-shell-clear: var(--kata-shell-clear-right);
   }
   // The Fab's place on a narrow screen: gap-md from the right and from the top of the sheets
   .fab-seat {
@@ -878,7 +877,7 @@
     > .body > .main > .stage > .fab-column > :global(*),
     > .body > .main > .stage > .reopen,
     > .body > .main > .stage > .top-seat,
-    > .body > .main > .stage > :global([data-role='floating']),
+    > .body > .main > .stage > .pane-seat,
     > .body > .main > .stage > :global([data-role='veil']),
     > :global(dialog) {
       pointer-events: auto;

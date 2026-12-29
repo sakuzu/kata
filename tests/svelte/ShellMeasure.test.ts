@@ -266,7 +266,12 @@ describe('Shell floating panes over the toolbar', () => {
     await deliver();
     const shell = container.querySelector('[data-role="shell"]') as HTMLElement;
     const clear = () =>
-      ['left', 'right'].map((side) => shell.style.getPropertyValue(`--kata-shell-clear-${side}`));
+      ['left', 'right'].map((side) =>
+        shell
+          .querySelector(`[data-region="${side}"]`)
+          ?.closest<HTMLElement>('.pane-seat')
+          ?.style.getPropertyValue('--kata-shell-clear'),
+      );
     // The toolbar from 300 to 900 is under both panes (16 to 336, and 864 to 1184)
     expect(clear()).toEqual(['64px', '64px']);
 
@@ -337,8 +342,9 @@ describe('Shell overlay', () => {
     expect(getComputedStyle(pane).pointerEvents).toBe('auto');
     for (const el of [shell, shell.querySelector('.stage'), shell.querySelector('.surface')])
       expect(getComputedStyle(el as HTMLElement).pointerEvents).toBe('none');
+    // (the seat of the pane has no box of its own)
     const over = [...(shell.querySelector('.stage')?.children ?? [])].filter(
-      (el) => !el.matches('.surface, [data-role="floating"]'),
+      (el) => !el.matches('.surface') && getComputedStyle(el).display !== 'contents',
     );
     expect(over).toEqual([]);
   });

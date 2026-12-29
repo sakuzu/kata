@@ -9,7 +9,8 @@ follows semantic versioning.
 LayerTree draws only the rows in sight of a tree of any size, and drags
 its rows itself. Its props stay as they were; what changes for existing
 callers is the shape of its DOM (flat rows) and that touch and a pen drag
-a row by its grip only.
+a row by its grip only. `overflowEdges`, which no component used since
+1.6.0, is gone.
 
 - Added: `source` on LayerTree, the rows that show read by position
   (`TreeSource` of `TreeRowData`), instead of `nodes`. The source tells
@@ -35,6 +36,8 @@ a row by its grip only.
   `data-sortable-item`, `data-id` and `data-kind`, which were on an
   element around it. The elements with the role `group` that held the
   children of a group are gone.
+- Removed: `overflowEdges` and the `overflow-edges` mixin of the Sass
+  helpers. Every region that scrolls shows its scrollbar.
 - Added: `ref` and `side` in `TreeMove`, the child of the new parent next
   to the place of a drop and the side of it (`null` and `above` at the
   front of the parent). `index` counts as before.
