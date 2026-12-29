@@ -45,7 +45,7 @@ A `FieldSpec` has these keys.
 | Key | Description |
 | --- | --- |
 | `key` | The key the change is reported with |
-| `kind` | The control, one of the kinds under Contract |
+| `kind` | The control, a `FieldKind`: one of the kinds under Contract |
 | `label` | The name before the control |
 | `value` | The current value, as the application holds it |
 | `mixed` | The things selected differ; no value shows |

@@ -1,9 +1,10 @@
 # Checks
 
 `npm run audit` checks the components against the rules of kata. It has
-two parts: a reading of the sources, and a measurement of the examples in
-a browser. `npm run check` runs it with the other checks of the
-repository ([CONTRIBUTING](../CONTRIBUTING.md) lists them).
+three parts: a reading of the sources, a measurement of the examples in a
+browser, and tests that operate the examples. `npm run check` runs it with
+the other checks of the repository ([CONTRIBUTING](../CONTRIBUTING.md) lists
+them).
 
 ## The sources
 
@@ -23,17 +24,19 @@ repository ([CONTRIBUTING](../CONTRIBUTING.md) lists them).
   translate only inside the `reach` mixin, which centres the hit area of
   a control without a line or a surface on it; an element centred on a
   point and an animation are not counted.
+- A font weight is 400 or 600, and an outline offset 2px or -2px.
 - Every custom property a component reads is defined.
 - Every component is exported, has an example and has a page here or in
-  the [Workbench](workbench/README.md) chapter.
+  the [Workbench](workbench/README.md) chapter that shows the example.
 
 ## The examples
 
 The audit builds the examples and opens each one in Chromium, served by
-Vite's preview server. Every example is measured at three widths (1440,
-768 and 390px), at the default and the largest text size, in the dark and
-the light theme, and with an English and a Japanese root. Every visible
-element inside the example is measured; a finding fails the audit.
+Vite's preview server. Every example but the page of the scale is measured
+at three widths (1440, 768 and 390px), at the default and the largest text
+size, in the dark and the light theme, and with an English and a Japanese
+root. Every visible element inside the example is measured; a finding fails
+the audit, and so does an error the page throws.
 
 | Rule | What is measured |
 | --- | --- |
@@ -144,3 +147,13 @@ below (a list item, a comment): no container with padding holds it
 without a line or a surface between them. The edge of such an item is an
 edge for trim too: the last line of the body of a comment is trimmed at
 its padding.
+
+## The tests
+
+The audit then operates the examples as a person does. In Chromium it
+drags the rows of a LayerTree with a mouse and by touch, also in a tree
+of 10,000 rows, and tries the surfaces of a Button and a Segmented, the
+menu of a TreeRow, the panes of a Sheet and the toolbar, the sheets and
+the Fab of a Shell. What depends on the engine of the browser runs in
+WebKit too: the places of a Dropdown and a Popover, the scrollbar of a
+Bulk and a drag in a LayerTree.

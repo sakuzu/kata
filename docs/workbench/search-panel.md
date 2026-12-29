@@ -18,7 +18,7 @@ alone, without results of its own, is a
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `groups` | required | The results, `{ label, items: SearchItem[] }[]` |
+| `groups` | required | The results, `SearchGroup[]` |
 | `query` | `''` | The query in the input (bindable) |
 | `onquery` | | Called with the query on every key stroke |
 | `onpick` | | Called with the id of the result that is pressed |
@@ -30,8 +30,9 @@ alone, without results of its own, is a
 | `onclose` | | Shows a close button in the head |
 | `side` | `panel` | The width, as [Panel](../components/panel.md)'s `side` |
 
-A `SearchItem` is `{ id, label, hint?, icon? }`: `hint` is a second line
-under the name, and `icon` an icon name or component.
+A `SearchGroup` is `{ label, items }`, its `items` a `SearchItem[]`. A
+`SearchItem` is `{ id, label, hint?, icon? }`: `hint` is a second line under
+the name, and `icon` an icon name or component.
 
 ## Contract
 

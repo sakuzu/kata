@@ -7,10 +7,11 @@ of each kind, the fields they share and the actions on all of them.
 
 Use it in place of the panel of a single thing, an
 [InspectorFrame](inspector-frame.md), when several are selected. The
-application counts the things of each kind and names the kinds; it
-passes the editors of what the things share in `fields` and the actions
-on the whole selection in `actions`. An action that removes the
-selection goes in `end`, as an icon button, not among the actions.
+application counts the things of each kind and names the kinds; it passes
+the editors of what the things share in `fields` and the actions on the
+whole selection in `actions`. An action that removes the selection does not
+go among the actions: it is an icon button in `end`, or a danger button in
+the lead of a Footer in `foot`.
 
 ## Props
 

@@ -42,7 +42,17 @@ function escapeHtml(text: string): string {
   );
 }
 
-/** Replaces a paragraph that is only a link to an example with the example in an iframe */
+/**
+ * The examples of a whole screen, which show their widest form from 64rem. The column of the text is
+ * 43rem wide, so an example is drawn in a wider frame and scaled down to the column: these to 68rem,
+ * the others to 50rem, past the 48rem below which the components take their narrow form.
+ */
+const WIDE = new Set(['shell', 'pattern-workbench']);
+
+/**
+ * Replaces a paragraph that is only a link to an example with the example in an iframe, over a link
+ * to the example in its own tab and one to its source
+ */
 function embedExamples(state: StateCore): void {
   const source = (state.env as { relativePath?: string }).relativePath ?? '';
   const tokens = state.tokens;
@@ -55,14 +65,20 @@ function embedExamples(state: StateCore): void {
     if (!example) continue;
     const title = escapeHtml(children[1].content);
     const src = `${BASE}examples/${example[1]}/`;
+    const scale = WIDE.has(example[1]) ? 0.625 : 0.85;
+    const size = `${Math.ceil(10000 / scale) / 100}%`;
     const html = new state.Token('html_block', '', 0);
     html.content =
       `<figure class="kata-example">` +
+      `<div style="height: 32rem; overflow: hidden; border: 1px solid var(--vp-c-divider);` +
+      ` border-radius: 8px;">` +
       `<iframe src="${src}" title="${title}" loading="lazy"` +
-      ` style="width: 100%; height: 32rem; border: 1px solid var(--vp-c-divider);` +
-      ` border-radius: 8px;"></iframe>` +
-      `<figcaption><a href="${src}" target="_blank" rel="noopener">${title}</a>` +
-      `</figcaption></figure>\n`;
+      ` style="width: ${size}; height: ${size}; border: 0;` +
+      ` transform: scale(${scale}); transform-origin: 0 0;"></iframe></div>` +
+      `<figcaption style="display: flex; gap: 1rem; margin-top: 0.5rem;">` +
+      `<a href="${src}" target="_blank" rel="noopener">${title} in its own tab</a>` +
+      `<a href="${REPO}/tree/main/examples/${example[1]}" target="_blank"` +
+      ` rel="noopener">Source</a></figcaption></figure>\n`;
     tokens.splice(i, 3, html);
   }
 }

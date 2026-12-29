@@ -32,19 +32,21 @@ the user changes.
 
 ## Contract
 
-The order is fixed: head, content, foot. The head and the foot keep
-their height; only the content shrinks, and it is the only part that
-scrolls. `rail` is `--kata-width-rail` wide and `panel`
-`--kata-width-panel`, never wider than the container; `fill` takes the
-rest of the row. The surface is the panel color. Panel draws no edge;
-the container that docks it draws the line between it and the ground.
-The content has no padding and declares pad-md as the inset of the items
-that reach its edges, so a list item or a tree row brings its own
-padding; text in the content always sits in a component that brings
-padding. Controls inside have a button's height. The grip of `resizable`
-has no look, only the resize cursor; it is pad-sm tall, the arrow keys
-move it by 32px, and the application keeps the height and its limits.
-`bind:scroller` gives the element that scrolls the content, which a
+The order is fixed: head, content, foot. The head and the foot keep their
+height; only the content shrinks, and it is the only part that scrolls. For
+that the panel stands in a flex row whose height is limited, such as a
+region of a [Shell](../workbench/shell.md) or a box with `display: flex` and
+a height; elsewhere it is as tall as its content. `rail` is
+`--kata-width-rail` wide and `panel` `--kata-width-panel`, never wider than
+the container; `fill` takes the rest of the row. The surface is the panel
+color. Panel draws no edge; the container that docks it draws the line
+between it and the ground. The content has no padding and declares pad-md as
+the inset of the items that reach its edges, so a list item or a tree row
+brings its own padding; text in the content always sits in a component that
+brings padding. Controls inside have a button's height. The grip of
+`resizable` has no look, only the resize cursor; it is pad-sm tall, the
+arrow keys move it by 32px, and the application keeps the height and its
+limits. `bind:scroller` gives the element that scrolls the content, which a
 [LayerTree](../workbench/layer-tree.md) with many rows takes.
 
 ## Example

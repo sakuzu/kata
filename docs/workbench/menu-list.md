@@ -5,14 +5,13 @@ headings and the submenus, described as data.
 
 ## When to use
 
-Use it wherever a menu is described once and shown in more than one
-place: in a [Dropdown](../components/dropdown.md) with `menu`, in a
-[Menu](../components/menu.md) inside an element with `role="menu"`, or
-through the parts and components that take the same model:
-[AppMenu](app-menu.md), [MenuSheet](menu-sheet.md),
-[Kebab](../components/kebab.md) (`items`),
-[Topbar](../components/topbar.md) (`menu`) and
-[LayerTree](layer-tree.md) (`addMenu`). For a few fixed actions, write
+Use it wherever a menu is described once and shown in more than one place:
+in a [Dropdown](../components/dropdown.md) with `menu`, inside an element
+with `role="menu"` in a [Menu](../components/menu.md), or through the parts
+and components that take the same model: [AppMenu](app-menu.md),
+[MenuSheet](menu-sheet.md), [Kebab](../components/kebab.md) (`items`),
+[Topbar](../components/topbar.md) (`menu`) and [LayerTree](layer-tree.md)
+(`addMenu`). For a few fixed actions, write
 [MenuItem](../components/menu-item.md)s directly.
 
 ## The model
@@ -43,9 +42,9 @@ const menu: MenuModel[] = [
 | `href` | A link: the item goes there instead of reporting its id |
 | `items` | The entries of a submenu |
 
-`{ divider: true }` is a [MenuDivider](../components/menu-divider.md) and
-`{ heading }` a [MenuHead](../components/menu-head.md). `isMenuItem`
-tells an item from the other two.
+`{ divider: true }` is a [MenuDivider](../components/menu-divider.md) and `{
+heading }` a [MenuHead](../components/menu-head.md). `isMenuItem` tells an
+item, a `MenuModelItem`, from the other two.
 
 ## Props
 

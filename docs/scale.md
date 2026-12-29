@@ -58,16 +58,16 @@ spacing and the offset.
 - The font size is 1rem × φ^e, where the exponent e is a multiple of one
   quarter, built from the rounded steps as above.
 - The line height is a step, used as a ratio. Compact text (titles,
-  headings, captions) uses the half step, 1.272. Running text uses the
-  whole step, 1.618.
+  headings, the capline) uses the half step, 1.272. Running text uses the
+  whole step, 1.618, and so do the captions of the tokens.
 - The letter spacing is in em. It is the one value that is not a formula:
   it is an optical correction measured for each size, negative for large
   text, which looks loose, and positive for the smallest, which looks
   cramped.
 - The offset is the font size × the line height ÷ φ. It is a distance that
-  belongs to the text, used to place text against a baseline and to set
-  the space between a heading and the text it introduces. For body text,
-  whose line height is φ itself, the offset is the font size ÷ φ.
+  belongs to the text, used to place text against a baseline and to set the
+  space between a heading and the text it introduces. Body text is the
+  exception: its offset leaves the line height out and is the font size ÷ φ.
 
 | Role | e | Font size | Line height | Letter spacing | Offset |
 | --- | --- | --- | --- | --- | --- |

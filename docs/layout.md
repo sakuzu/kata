@@ -106,8 +106,8 @@ Below 48rem (narrow):
 
 Below 24rem (tiny):
 
-- A name sits above its value in a Pair and a Kv.
-- The actions of a tree row float over the end of its name.
+- A name sits above its value in a Pair, a Kv and an
+  [AttributeList](workbench/attribute-list.md).
 
 Some bars fold by their own width instead of the window's: when the
 [Tabs](components/tabs.md) or the tools of a
@@ -190,6 +190,8 @@ map, it lives under one root element of its own.
   <!-- a Shell with overlay, mounted here -->
 </div>
 ```
+
+[kata embedded in another page](../examples/embed/)
 
 ## A page
 

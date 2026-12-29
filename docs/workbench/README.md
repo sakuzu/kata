@@ -1,18 +1,24 @@
 # Workbench
 
-The workbench parts are the large parts that drawing applications share:
-the comments, the dialogs, the layer tree, the menus, the panels, the
-settings and the toolbar. They are Svelte 5
-components in `@sakuzu/kata/svelte`, built from the
-[components](../components/README.md), and they need the same stylesheet.
+The workbench parts are the large parts that drawing applications share: the
+shell, the layer tree, the inspector, the comments, the dialogs, the menus,
+the panels, the settings and the toolbar. They are Svelte 5 components in
+`@sakuzu/kata/svelte`, built from the [components](../components/README.md),
+and they need the same stylesheet.
 
 ```svelte
-<script>
+<script lang="ts">
   import '@sakuzu/kata';
   import { SearchPanel } from '@sakuzu/kata/svelte';
+
+  const groups = [
+    { label: 'Shapes', items: [{ id: 'river', label: 'River' }] },
+    { label: 'Notes', items: [{ id: 'gate', label: 'Check the gate' }] },
+  ];
+  let picked = $state('');
 </script>
 
-<SearchPanel {groups} onpick={(id) => select(id)} />
+<SearchPanel {groups} onpick={(id) => (picked = id)} />
 ```
 
 A workbench part knows nothing of what the application draws. It takes

@@ -23,15 +23,13 @@ application places where the thread opens.
 | `label` | "Comments" | The name of the list |
 | `folded` | `false` | One row for each thread, which opens it when pressed |
 | `actions` | | The application's actions of a thread: `(thread)` |
-| `byline` | | In a `CommentThread`: the line under the body when folded |
 
-A `CommentThread` is
-`{ id, author, when, body, replies?, resolved?, byline? }`, and each
-reply is `{ id, author, when, body }`. The `author` is
-`{ name, initial, color? }`: the name, the initials in the
-[Avatar](../components/avatar.md) and the person's color; `when` is the
-time as the application words it. `byline` is one line that the
-application words, such as the author, the time and the number of
+A `CommentThread` is `{ id, author, when, body, replies?, resolved?, byline?
+}`, and each reply, a `CommentReply`, is `{ id, author, when, body }`. The
+`author`, a `CommentAuthor`, is `{ name, initial, color? }`: the name, the
+initials in the [Avatar](../components/avatar.md) and the person's color;
+`when` is the time as the application words it. `byline` is one line that
+the application words, such as the author, the time and the number of
 replies; without it, the folded row shows the author's name and `when`,
 joined with " · ".
 

@@ -11,8 +11,9 @@
 
   /**
    * A node dropped in a new place: its new parent (null for the root) and its index there, among
-   * the parent's children without the node. ref is the child of the parent next to the place, the
-   * place being on its side; null at the front of the parent (and in an empty one)
+   * the parent's children without the node. ref is the child of the parent it landed next to, and
+   * side the side of it: before the first child, that child and above. ref is null, side above and
+   * index 0 for a node dropped on the parent itself, and in an empty parent
    */
   export interface TreeMove {
     id: string;

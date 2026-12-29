@@ -23,7 +23,7 @@ application keeps to itself go through `hide` and are not shown.
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `items` | required | The attributes, `{ key, value }[]` |
+| `items` | required | The attributes, `AttributeItem[]`: `{ key, value }` |
 | `onchange` | | Called with the index and the new `{ key, value }` |
 | `onadd` | | Called with a new `{ key, value }`; shows the add action |
 | `onremove` | | Called with the index; shows the remove buttons |

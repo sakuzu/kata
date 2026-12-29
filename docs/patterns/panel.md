@@ -23,8 +23,8 @@ panel with this shape already.
   [List](../components/list.md) or a [Tree](../components/tree.md) that
   reaches the edges.
 - A [Block](../components/block.md) for text that is not in a group.
-- A [Footer](../components/footer.md) in `foot` when the panel applies
-  its changes at once.
+- A [Footer](../components/footer.md) in `foot` when the panel applies its
+  changes together.
 
 ## Rules
 

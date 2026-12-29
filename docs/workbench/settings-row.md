@@ -9,12 +9,12 @@ Use it inside a [SettingsSection](settings-section.md), one row for each
 setting. The application passes the control: a
 [TextInput](../components/text-input.md), a
 [Toggle](../components/toggle.md) without a label of its own, a
-[Select](../components/select.md) or a button that starts an action, such
-as a danger button that opens a confirmation. Give the control's id in
-`for` so that the name labels it; a control without an id takes an
-accessible name of its own (`ariaLabel`). A setting of the thing
-selected, in a panel beside the stage, is an
-[InspectorRow](inspector-row.md).
+[Select](../components/select.md) or a button that starts an action, such as
+a danger button that opens a confirmation. Give the control's id in `for` so
+that the name labels it; a control without an id takes an accessible name of
+its own, in `ariaLabel` (a Select, a Toggle) or in `aria-label` (a
+TextInput, a Button). A setting of the thing selected, in a panel beside the
+stage, is an [InspectorRow](inspector-row.md).
 
 ## Props
 

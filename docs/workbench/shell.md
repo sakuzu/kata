@@ -18,13 +18,53 @@ nothing of what they hold. A special mode of the application, such as a
 print preview or an older version, is a change of what the application
 passes in `stage` and the side regions, not a mode of the shell.
 
-By default the side regions float over the stage, as they do in the
-editor of the reference application; `side="beside"` stands them beside
-the stage on a wide screen instead.
+By default the side regions float over the stage; `side="beside"` stands
+them beside the stage on a wide screen instead.
 
 Use `overlay` when the shell lies over a drawing surface that the page
 owns, such as a map that is not passed in `stage`: the shell lets the
 pointer through to it everywhere but its regions.
+
+The shell fills the element it is in, so that element needs a height.
+The base CSS gives one to `html` and `body`; give it to the element the
+application is mounted in too (`#app { height: 100%; }`).
+
+```svelte
+<script lang="ts">
+  import {
+    Block, Drawbar, type DrawbarTool, Panel, Shell, type Shortcut, Text,
+    Toolbar, Topbar,
+  } from '@sakuzu/kata/svelte';
+
+  const tools: DrawbarTool[] = [
+    { id: 'point', label: 'Point', icon: 'point', kbd: 'P' },
+    { id: 'line', label: 'Line', icon: 'polyline', kbd: 'L' },
+  ];
+  let tool = $state('point');
+  let leftOpen = $state(true);
+  const shortcuts: Shortcut[] = [
+    { key: 'p', label: 'Point', run: () => { tool = 'point'; } },
+    { key: 'l', label: 'Line', run: () => { tool = 'line'; } },
+    { key: 'shift+l', label: 'Layers', run: () => { leftOpen = !leftOpen; } },
+  ];
+</script>
+
+<Shell bind:leftOpen {shortcuts} leftLabel="Layers"
+  onescape={() => { tool = 'point'; }}>
+  {#snippet top()}<Topbar brand="Sketchbook" />{/snippet}
+  {#snippet left()}
+    <Panel label="Layers">
+      {#snippet head()}<Toolbar title="Layers" rule />{/snippet}
+      <Block><Text muted>A LayerTree goes here.</Text></Block>
+    </Panel>
+  {/snippet}
+  {#snippet stage()}<canvas></canvas>{/snippet}
+  {#snippet bottom()}
+    <Drawbar label="Tools" {tools} current={tool}
+      onselect={(id) => (tool = id)} />
+  {/snippet}
+</Shell>
+```
 
 ## Props
 
@@ -77,20 +117,20 @@ and the heights it offers, lowest first (`half` and `full` by default).
 
 A `Shortcut` is
 `{ key, label, run, when?, group?, aliases?, hidden?, display? }`. `key`
-is written without regard to the platform: modifiers joined with `+`,
-then one key, such as `mod+z`, `shift+mod+z`, `alt+l` or `?`; `mod` is ⌘
-on a Mac and Ctrl elsewhere, and named keys are `escape`, `enter`,
-`tab`, `space`, `backspace`, `delete`, `plus`, `minus`, the arrows `up`,
-`down`, `left` and `right`, `home`, `end`, `pageup`, `pagedown` and `f1`
-to `f12`. `digit` is any of the keys 0 to 9, and `run` reads which one
-from the key event. A modifier alone (`alt`, `shift` or `mod`) is the
-press of that key with no other key. A letter, a digit, a symbol such as
-`[` or `/`, `plus` and `minus` also match by the physical key, so that
-they still count when ⌥ on a Mac turns them into another character.
-`run` is called with the key event; when it returns `false` the key goes
-on to the next shortcut with the same key, and to the browser. `when`
-says whether the shortcut acts now, and `group` is the heading it is
-listed under.
+is written without regard to the platform: modifiers joined with `+`, then
+one key, such as `mod+z`, `shift+mod+z`, `alt+l` or `?`; `mod` is ⌘ on a Mac
+and Ctrl elsewhere, `ctrl` is Control everywhere, `alt` is ⌥ on a Mac, and
+named keys are `escape`, `enter`, `tab`, `space`, `backspace`, `delete`,
+`plus`, `minus`, the arrows `up`, `down`, `left` and `right`, `home`, `end`,
+`pageup`, `pagedown` and `f1` to `f12`. `digit` is any of the keys 0 to 9,
+and `run` reads which one from the key event. A modifier alone (`alt`,
+`shift` or `mod`) is the press of that key with no other key. A letter, a
+digit, a symbol such as `[` or `/`, `plus` and `minus` also match by the
+physical key, so that they still count when ⌥ on a Mac turns them into
+another character. `run` is called with the key event; when it returns
+`false` the key goes on to the next shortcut with the same key, and to the
+browser. `when` says whether the shortcut acts now, and `group` is the
+heading it is listed under.
 
 | Key | Description |
 | --- | --- |
@@ -116,7 +156,7 @@ as the list does.
 | `left` | The left region, a Panel |
 | `right` | The right region, a Panel |
 | `stage` | The drawing surface; it fills the rest |
-| `bottom` | The toolbar over the bottom of the stage, a Drawbar |
+| `bottom` | The toolbar over the bottom of the stage; a Drawbar comes first |
 | `dock` | The area under the stage, a Panel with `side="fill"` |
 | `veil` | While given, it covers the stage in a [Veil](../components/veil.md) |
 
@@ -168,23 +208,22 @@ the value that is kept is the height after those limits. The grip's name
 is the `dockHeight` message. The floating panes lie over the stage, which
 is above the dock, so their limit leaves the dock out.
 
-The shortcuts are attached to the document while the shell is mounted.
-The first shortcut whose key matches and whose `when` holds runs. The
-help key (?, the Help key or F1) opens a
-[ShortcutsModal](shortcuts-modal.md) that lists them, unless a shortcut
-takes the key first. Escape closes the sheet that was opened last and
-returns the focus to where it was when that sheet opened; when none is
-open, it goes to `onescape`. The floating panes and the panels beside
-the stage stay open on Escape, which goes straight to `onescape`. Keys
-typed into a field, keys an input method is composing, keys already
-handled (`defaultPrevented`) and keys pressed while a modal dialog or a
-popover is open belong to them, not to the shell.
+The shortcuts are attached to the document while the shell is mounted. The
+first shortcut whose key matches and whose `when` holds runs. The help key
+(?, the Help key or F1) opens a [ShortcutsModal](shortcuts-modal.md) that
+lists them, when there are any and none of them takes the key first. Escape
+closes the sheet that was opened last and returns the focus to where it was
+when that sheet opened; when none is open, it goes to `onescape`. The
+floating panes and the panels beside the stage stay open on Escape, which
+goes straight to `onescape`. Keys typed into a field, keys an input method
+is composing, keys already handled (`defaultPrevented`) and keys pressed
+while a modal dialog or a popover is open belong to them, not to the shell.
 
-With `overlay`, the root and the stage have `pointer-events: none`, and
-the bar, the side regions, the toolbar, the dock, the floating panes,
-the sheets, the veil and the list of shortcuts have
-`pointer-events: auto`. What the application passes in `stage` lets the
-pointer through too.
+With `overlay`, the root and the stage have `pointer-events: none`, and the
+bar, the side regions, the toolbar, the dock, the floating panes, the
+sheets, the Fab with its column, the controls that open a closed region, the
+veil and the list of shortcuts have `pointer-events: auto`. What the
+application passes in `stage` lets the pointer through too.
 
 With `narrow`, the shell takes the narrow form at any width: the side
 regions are sheets and `onlayout` reports the width as `narrow`, as for
@@ -212,17 +251,16 @@ that does not close keeps its head, and the application has its own way
 in otherwise.
 
 With `bottomFab`, the narrow form folds the toolbar into a
-[Fab](../components/fab.md), gap-md from the right of the stage and from
-the top of the sheets. A press on the Fab shows the toolbar above it,
-gap-md apart and gap-md from the right, and another press hides it; while
-it shows, the Fab's name is `closeLabel` and its icon `x`. The `bottom`
-snippet receives `{ column }`, true while the toolbar stands in one
-column above the Fab and false elsewhere: pass it to the Drawbar's
-`column`. A snippet that takes no argument works as before. The column
-stays between gap-md below the top inset of the stage and gap-md above
-the Fab, and scrolls when it does not fit there, its scrollbar beside
-the tools. From 48rem the toolbar
-stays over the bottom of the stage.
+[Fab](../components/fab.md), gap-md from the right of the stage and from the
+top of the sheets. A press on the Fab shows the toolbar above it, gap-md
+apart and gap-md from the right, and another press hides it; while it shows,
+the Fab's name is `closeLabel` and its icon `x`. The `bottom` snippet
+receives `{ column }`, true while the toolbar stands in one column above the
+Fab and false elsewhere: pass it to the Drawbar's `column`. A snippet that
+takes no argument works too. The column stays between gap-md below the top
+inset of the stage and gap-md above the Fab, and scrolls when it does not
+fit there, its scrollbar beside the tools. From 48rem the toolbar stays over
+the bottom of the stage.
 
 The narrow form puts the dock in a [Sheet](../components/sheet.md) named
 `dock` instead of the area under the stage; `dockSheet` gives the

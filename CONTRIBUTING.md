@@ -21,7 +21,7 @@ green; `npm run check` runs them all.
   is ESM only; the CSS entries have no types).
 - `npm run audit`. The components' styles are read and their examples are
   measured in a browser; [Checks](docs/checks.md) describes the rules. The
-  first run needs a browser: `npx playwright install chromium`.
+  first run needs two browsers: `npx playwright install chromium webkit`.
 - `npm run site:build`. The documentation site builds without a dead link.
 
 Documents are written for the people who use kata: what a part is, how to

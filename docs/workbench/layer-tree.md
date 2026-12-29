@@ -15,25 +15,59 @@ way. For a list with depth that is not a stack of layers, use a
 [Tree](../components/tree.md) directly.
 
 ```svelte
-<script>
-  import { LayerTree } from '@sakuzu/kata/svelte';
-  let nodes = $state([
+<script lang="ts">
+  import { LayerTree, type TreeMove, type TreeNode } from '@sakuzu/kata/svelte';
+
+  let nodes = $state<TreeNode[]>([
     {
       id: 'l1', kind: 'layer', name: 'Sketch', visible: true, locked: false,
       children: [
         { id: 's1', kind: 'shape', name: 'River', visible: true, locked: false },
+        { id: 's2', kind: 'shape', name: 'Pond', visible: true, locked: false },
       ],
     },
+    {
+      id: 'l2', kind: 'layer', name: 'Notes', visible: true, locked: false,
+      children: [],
+    },
   ]);
-  let selected = $state([]);
+  let selected = $state<string[]>([]);
   let expanded = $state(['l1']);
+
+  // The list a node is in
+  function listOf(id: string, list = nodes): TreeNode[] | undefined {
+    if (list.some((n) => n.id === id)) return list;
+    for (const n of list) {
+      const inner = n.children && listOf(id, n.children);
+      if (inner) return inner;
+    }
+  }
+  const find = (id: string) => listOf(id)?.find((n) => n.id === id);
+
+  function show(id: string, visible: boolean) {
+    const node = find(id);
+    if (node) node.visible = visible;
+  }
+  function move({ id, parentId, index }: TreeMove) {
+    const from = listOf(id);
+    const to = parentId === null ? nodes : find(parentId)?.children;
+    if (!from || !to) return;
+    const [node] = from.splice(from.findIndex((n) => n.id === id), 1);
+    to.splice(index, 0, node);
+  }
 </script>
 
 <LayerTree label="Layers" {nodes} bind:selected bind:expanded
-  onvisible={(id, v) => setVisible(id, v)} onmove={(m) => move(m)} />
+  onvisible={show} onmove={move}
+  canDrop={(node, parent) => (node.kind === 'layer') === (parent === null)} />
 ```
 
+`canDrop` here keeps the layers at the root and the shapes in a layer.
+
 ## The nodes
+
+A `TreeNode` needs `id`, `kind`, `name`, `visible` and `locked`; the
+other fields are optional.
 
 | Field | Description |
 | --- | --- |
@@ -63,7 +97,7 @@ way. For a list with depth that is not a stack of layers, use a
 | `label` | required | The name of the tree and the title of its head |
 | `head` | `true` | Shows the head: the title and the add menu |
 | `selected` | `[]` | The ids of the selected nodes (bindable) |
-| `onselect` | | Called with `(ids, { range, toggle, pressed })` |
+| `onselect` | | Called with `(ids, keys)`, `keys` a `TreeSelectModifiers` |
 | `onpress` | | Called with the id of a pressed row that is not selectable |
 | `expanded` | `[]` | The ids of the open groups (bindable) |
 | `onexpand` | | Called with `(id, open)` |
@@ -90,25 +124,76 @@ position:
 
 | Member | Description |
 | --- | --- |
-| `count` | The number of the rows |
+| `count` | The number of the rows that show |
 | `rows(start, end)` | The rows from `start` up to `end`, `TreeRowData[]` |
 | `indexOf(id)` | The position of the row of an id, or -1 |
 
+The rows inside a closed group do not show: `count` leaves them out,
+`rows` skips them and `indexOf` gives -1 for them. The tree calls
+`indexOf` often, once for each row it draws and at each move of a drag,
+so with many rows look the position up in a `Map` instead of searching a
+list.
+
 A `TreeRowData` has the fields of a node but `children`, and its place in
-the tree: `depth`, `parentId`, `expandable`, `expanded`, `selected`,
-`index` and `siblings` (its place among the children of its parent and
-their number) and `dimmed` (a container around it is hidden). The
-snippets and `canDrop` get it where they get a node otherwise.
+the tree, in fields that are all required. The snippets and `canDrop` get
+it where they get a node otherwise.
+
+| Field | Description |
+| --- | --- |
+| `depth` | The depth, 0 at the root |
+| `parentId` | The id of the parent, `null` at the root |
+| `expandable` | The row is a group, even an empty one |
+| `expanded` | The group is open |
+| `selected` | The row is selected |
+| `index` | The place among all the children of the parent, from 0 |
+| `siblings` | The number of the children of the parent |
+| `dimmed` | Any of the groups around the row is hidden |
 
 ```svelte
-<Panel side="fill" bind:scroller>
-  {#if scroller}
-    <LayerTree label="Layers" {source} {scroller}
-      onselect={([id], keys) => select(id, keys)}
-      onexpand={(id, open) => setOpen(id, open)} />
-  {/if}
-</Panel>
+<script lang="ts">
+  import {
+    LayerTree, Panel, type TreeMove, type TreeRowData, type TreeSource,
+  } from '@sakuzu/kata/svelte';
+
+  let ids = $state.raw(Array.from({ length: 10000 }, (_, i) => `s${i + 1}`));
+  let selected = $state.raw<ReadonlySet<string>>(new Set());
+  let scroller = $state<HTMLElement>();
+
+  function sourceOf(ids: string[], selected: ReadonlySet<string>): TreeSource {
+    const places = new Map(ids.map((id, i) => [id, i]));
+    const row = (id: string, index: number): TreeRowData => ({
+      id, kind: 'shape', name: id, visible: true, locked: false,
+      depth: 0, parentId: null, expandable: false, expanded: false,
+      selected: selected.has(id), index, siblings: ids.length, dimmed: false,
+    });
+    return {
+      count: ids.length,
+      rows: (start, end) =>
+        ids.slice(start, end).map((id, i) => row(id, start + i)),
+      indexOf: (id) => places.get(id) ?? -1,
+    };
+  }
+  const source = $derived(sourceOf(ids, selected));
+
+  function move({ id, index }: TreeMove) {
+    ids = ids.filter((x) => x !== id).toSpliced(index, 0, id);
+  }
+</script>
+
+<div style="display: flex; height: 25rem">
+  <Panel side="fill" label="Shapes" bind:scroller>
+    {#if scroller}
+      <LayerTree label="Shapes" {source} {scroller}
+        onselect={([id]) => (selected = new Set([id]))} onmove={move} />
+    {/if}
+  </Panel>
+</div>
 ```
+
+The Panel scrolls when its height is limited: by a flex box with a height,
+as here, or by a region of a [Shell](shell.md). The example with 10,000 rows
+below has groups, a selection with Shift and ⌘ or Ctrl, and rows that are
+hidden and renamed; [its source][rows] is a start for a source of your own.
 
 Give a new source whenever the rows change; the tree then reads the rows
 it draws again. The source holds the selection and which rows are open,
@@ -209,15 +294,22 @@ tree, it scrolls, faster nearer the edge and the longer the pointer stays
 there. Escape, a canceled pointer and the window losing the focus stop
 the drag without a drop, and the click that ends a drag selects nothing.
 
-A drop reports the node, its new parent (`null` at the root), its index
-among the parent's children without the node, and the child of the
-parent next to the place: `ref`, with `side` `above` or `below` it, or
-`null` at the front of the parent. A drop where the node already is
-reports nothing. A group moves with its children. A node without
-children goes into any group. A group keeps its depth unless
-`allowNesting`: it moves among its siblings and into other parents at
-the same depth, and never enters another group. No node goes into
-itself, and `canDrop` adds the application's own rule.
+A drop calls `onmove` with a `TreeMove`, `{ id, parentId, index, ref, side
+}`: the node, its new parent (`null` at the root) and its index among the
+children of that parent, counted without the node. `ref` is the child of the
+parent it landed next to, and `side` says on which side of it, `above` or
+`below`; before the first child, `ref` is that child and `side` is `above`.
+A node dropped on a group itself goes to its front: `index` is 0, `ref` is
+`null` and `side` is `above`. A closed group takes a drop in the same way
+and stays closed, so an application that loads the children of a group when
+it opens gets a move into one it has not loaded. `ref` is `null` in an empty
+parent too. A drop where the node already is reports nothing. A group moves
+with its children. A node without children goes into any group, and to the
+root. A group keeps its depth unless `allowNesting`: it moves among its
+siblings and into other parents at the same depth, and never enters another
+group. No node goes into itself, and `canDrop` adds the application's own
+rule. It is called for each place the pointer passes, so it answers at once
+and changes nothing.
 
 The rows are flat: each one is a `treeitem` with its `aria-level`,
 `aria-posinset` and `aria-setsize`, and with `data-sortable-item`,
@@ -230,3 +322,5 @@ input) and `add`.
 [LayerTree](../../examples/layer-tree/)
 
 [LayerTree with 10,000 rows](../../examples/layer-tree-rows/)
+
+[rows]: ../../examples/layer-tree-rows/App.svelte

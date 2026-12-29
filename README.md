@@ -49,11 +49,31 @@ kata has three layers.
 ## Install
 
 ```sh
-npm install @sakuzu/kata
+npm install @sakuzu/kata svelte
 ```
 
-The package has five entries. The first three are plain CSS; the fourth
-needs Svelte 5, which is an optional peer dependency; the fifth is Sass.
+The components need Svelte 5.57 or later. Without them, leave `svelte`
+out: it is an optional peer dependency. Import the stylesheet once, then
+the components where they are used.
+
+```svelte
+<script>
+  import '@sakuzu/kata';
+  import { Button, Page, PageHeader, Stack, Text } from '@sakuzu/kata/svelte';
+  let count = $state(0);
+</script>
+
+<Page>
+  {#snippet head()}<PageHeader title="Drawings" />{/snippet}
+  <Stack gap="md" align="start">
+    <Text>{count} drawings</Text>
+    <Button onclick={() => (count += 1)}>New drawing</Button>
+  </Stack>
+</Page>
+```
+
+The package has five entries. The first three are plain CSS, the fourth
+is the Svelte components and the fifth is Sass.
 
 | Entry | Contents |
 | --- | --- |
@@ -63,7 +83,7 @@ needs Svelte 5, which is an optional peer dependency; the fifth is Sass.
 | `@sakuzu/kata/svelte` | The Svelte components (they need the tokens) |
 | `@sakuzu/kata/svelte/styles/kata.scss` | The Sass functions and mixins |
 
-Import the whole foundation once and write with the tokens.
+In CSS of your own, write with the tokens.
 
 ```css
 @import "@sakuzu/kata";
@@ -114,6 +134,7 @@ npm run audit          # the components' styles and measurements
 npm run package        # the CSS and the Svelte entry in dist/
 npm run check:terms    # the vocabulary rule
 npm run site:build     # the documentation site and the examples
+npm run check          # all of these, as a change must pass them
 ```
 
 ## License
