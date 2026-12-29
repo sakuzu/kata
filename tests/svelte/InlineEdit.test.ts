@@ -89,6 +89,7 @@ describe('InlineEdit', () => {
     await fireEvent.click(edited.getByRole('button', { name: 'Name' }));
     await tick();
     edited.unmount();
+    await tick();
     expect(onclose).toHaveBeenCalledOnce();
   });
 

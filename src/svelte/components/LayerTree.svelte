@@ -505,14 +505,14 @@
     renaming = id;
     typing = true;
   }
-  // The box is gone: not before the press that ended the edit is over, so that the rows under it
-  // stay where they were pressed
+  // The box is gone: with its row, or once the press that ended the edit is over, so that the rows
+  // under it stay where they were pressed
   function endRename(id: string) {
     if (renaming !== id) return;
     renaming = null;
-    // The focus returns to the row, unless it went somewhere else or the row is gone
+    // The focus returns to the row, unless it went somewhere else or the row or the tree is gone
     void tick().then(() => {
-      if (src.indexOf(id) < 0) return;
+      if (!root || src.indexOf(id) < 0) return;
       if (document.activeElement && document.activeElement !== document.body) return;
       focusRow(id);
     });
@@ -601,6 +601,12 @@
     if (rows.count === 0) return 0;
     if (at < rows.count) return rows.top(at);
     return rows.top(rows.count - 1) + rows.height(rows.count - 1);
+  }
+  // The line is centred on its boundary. At the front and at the end it stays in the rows by half of
+  // its square (gap-xs), so that it is seen whole and adds nothing to what the scroller scrolls
+  function dropTop(y: number): string {
+    const half = 'var(--kata-gap-xs) / 2';
+    return `clamp(${half}, ${y}px, 100% - ${half})`;
   }
   // The nearest element around the tree that scrolls, for the scrolling near its edges; the
   // page's own scrolling above the body (a body with overflow-x hidden says auto, and does not)
@@ -900,7 +906,7 @@
         {@render item(d)}
       {/each}
       {#if line}
-        <div class="drop" style:top="{line.y}px"><DropLine depth={line.depth} /></div>
+        <div class="drop" style:top={dropTop(line.y)}><DropLine depth={line.depth} /></div>
       {/if}
     </div>
   </Tree>

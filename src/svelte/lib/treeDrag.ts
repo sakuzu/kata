@@ -441,6 +441,9 @@ export class TreeDrag {
     if (el === this.#scroller) return;
     this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
     this.#scroller = el;
+    // It starts slowly, however long the pointer stayed at the edge of the one before
+    this.#dwell = 0;
+    this.#last = performance.now();
     // The page's own scrolling is told to the window, not to the root element
     this.#scrollTarget = el && el === document.scrollingElement ? window : el;
     this.#scrollTarget?.addEventListener('scroll', this.#onScroll);

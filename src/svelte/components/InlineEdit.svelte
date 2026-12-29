@@ -46,7 +46,8 @@
     onCommit: (v: string) => void;
     /**
      * Called when the box is gone, committed or not: once the press that took the focus away is
-     * over. A caller that shows something else in place of the box changes it here
+     * over, or right after the component was taken away in the middle of an edit. A caller that
+     * shows something else in place of the box changes it here
      */
     onclose?: () => void;
     /** The accessible name of the input and of the text (the placeholder by default) */
@@ -117,17 +118,19 @@
   });
 
   let wasOpen = false;
-  function closed() {
-    if (!wasOpen) return;
-    wasOpen = false;
-    onclose?.();
-  }
   $effect(() => {
     if (open) wasOpen = true;
-    else untrack(closed);
+    else if (wasOpen) {
+      wasOpen = false;
+      untrack(() => onclose?.());
+    }
   });
-  // The box goes with the component too, when the application takes it away in the middle of an edit
-  $effect(() => () => closed());
+  // The box goes with the component too, when the application takes it away in the middle of an
+  // edit. It is told after that: a listener called in the teardown would read the application's
+  // state as it was before the change
+  $effect(() => () => {
+    if (wasOpen) queueMicrotask(() => onclose?.());
+  });
 
   function onblur() {
     if (!armed) return;

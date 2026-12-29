@@ -115,6 +115,27 @@ test('held at the bottom edge, the page scrolls to the end of the list and stops
   await page.mouse.up();
 });
 
+test('the line of a drop at the end of the list adds nothing to scroll', async ({ page }) => {
+  await page.goto('/layer-tree/', { waitUntil: 'networkidle' });
+  const t = tree(page);
+  const frame = t.locator('xpath=ancestor::*[@data-role="surface"]');
+  await frame.evaluate((el) => {
+    el.style.overflow = 'auto';
+  });
+  const over = () => frame.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(await over()).toBe(0);
+  const from = await rowOf(t, 'sketch').boundingBox();
+  const last = await rowOf(t, 'background').boundingBox();
+  if (!from || !last) throw new Error('no box');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, last.y + last.height - 2, { steps: 10 });
+  await expect(t.locator('[data-role="rule"]')).toHaveCount(1);
+  expect(await over()).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 test('an element that starts to scroll during the drag, as a group opens, scrolls at its edge', async ({
   page,
 }) => {

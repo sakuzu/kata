@@ -334,6 +334,48 @@ describe('LayerTree', () => {
     expect(row(container, 'a').querySelector('.rename')).toBeNull();
   });
 
+  it('starts the edit of another name while the box of the first still stands', async () => {
+    const { container, getAllByRole } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onrename: vi.fn(),
+    });
+    await fireEvent.keyDown(row(container, 'a'), { key: 'F2' });
+    await settle();
+    const [input] = getAllByRole('textbox');
+    // The button is still down on the other row when the key comes
+    await fireEvent.mouseDown(row(container, 'b'));
+    await fireEvent.blur(input);
+    await fireEvent.keyDown(row(container, 'b'), { key: 'F2' });
+    await settle();
+    await fireEvent.mouseUp(row(container, 'b'));
+    await new Promise((r) => setTimeout(r, 5));
+    await settle();
+    const boxes = getAllByRole('textbox');
+    expect(boxes).toHaveLength(1);
+    expect(row(container, 'b').contains(boxes[0])).toBe(true);
+  });
+
+  it('goes without a word while a name is edited', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { container, unmount } = render(LayerTree, {
+        nodes: sample(),
+        label: 'Layers',
+        expanded: open,
+        onrename: vi.fn(),
+      });
+      await fireEvent.keyDown(row(container, 'a'), { key: 'F2' });
+      await settle();
+      unmount();
+      await settle();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('moves the focus with the arrow keys, Home and End', async () => {
     const { container } = render(LayerTree, { nodes: sample(), label: 'Layers', expanded: open });
     const b = row(container, 'b');
@@ -470,7 +512,7 @@ describe('LayerTree', () => {
     await press(row(container, 'c'), 4, 200, yOf(2, 0.1));
     const line = container.querySelector<HTMLElement>('[data-role="rule"]');
     expect(line?.style.getPropertyValue('--kata-tree-depth')).toBe('2');
-    expect(line?.parentElement?.style.top).toBe(`${yOf(2, 0)}px`);
+    expect(line?.parentElement?.style.top).toContain(` ${yOf(2, 0)}px,`);
     // The row stays, dimmed; the copy is not a row
     expect(row(container, 'c').parentElement?.hasAttribute('data-dragging')).toBe(true);
     expect(container.querySelectorAll('[data-node="c"]')).toHaveLength(1);
@@ -1406,10 +1448,10 @@ describe('LayerTree with a source', () => {
     // The pointer has not moved: the line follows the scrolling. 140 is the top of the row 805
     const line = () =>
       container.querySelector<HTMLElement>('[data-role="rule"]')?.parentElement?.style.top;
-    expect(line()).toBe(`${28 * 805}px`);
+    expect(line()).toContain(` ${28 * 805}px,`);
     // Rows come in at the front: the same row is at the pointer, two further down
     await give(sourceOf(['x', 'y', ...ids(1000)]));
-    expect(line()).toBe(`${28 * 807}px`);
+    expect(line()).toContain(` ${28 * 807}px,`);
     await fireEvent.pointerUp(window, init(200, 140));
     // x, y and r1 to r804 are before r805: 805 of them without r1 itself
     expect(onmove).toHaveBeenCalledExactlyOnceWith({
