@@ -125,7 +125,7 @@ test('an element that starts to scroll during the drag, as a group opens, scroll
   // The frame of the tree, as tall as the rows there are now
   const frame = t.locator('xpath=ancestor::*[@data-role="surface"]');
   await frame.evaluate((el) => {
-    el.style.height = `${el.offsetHeight + 1}px`;
+    el.style.height = `${el.getBoundingClientRect().height + 1}px`;
     el.style.overflow = 'auto';
   });
   const top = () => frame.evaluate((el) => el.scrollTop);
