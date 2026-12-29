@@ -17,7 +17,7 @@ go. For an exact number use a [NumberInput](number-input.md).
 | `min` | `0` | The least value |
 | `max` | `100` | The greatest value |
 | `step` | `1` | The step |
-| `display` | | The value as shown on the right, with its unit |
+| `display` | the number | The value as shown on the right, with its unit |
 | `ariaLabel` | | The accessible name |
 | `disabled` | `false` | Cannot be changed |
 | `id` | | The id of the input |

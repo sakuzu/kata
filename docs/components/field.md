@@ -22,11 +22,14 @@ input only.
 
 ## Contract
 
-The name, the control and the note are gap-xs apart. The name is as
-large as the text in the control (body) and the note is a caption, both
-muted; with an error both are red-ink. They are text that is not trimmed,
-except at the edge of a container. The note has the id `<for>-note`. The
-controls inside take the height of a button.
+The name, the control and the note are gap-xs apart. The name is as large as
+the text in the control (body) and the note is a caption, both muted; with
+an error both are red-ink. They are text that is not trimmed, except at the
+edge of a container. The note has the id `<for>-note`: give it to a
+[TextInput](text-input.md) as `aria-describedby`, so that a screen reader
+reads the note with the input. `error` colors the name and the note; set
+`error` on the control as well, for its line. The controls inside take the
+height of a button.
 
 ## Example
 

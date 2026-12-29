@@ -25,7 +25,7 @@
 </script>
 
 <Example>
-  <Case label="Open from the start; a press outside, Escape or Tab closes it">
+  <Case label="Open from the start; a press outside or Escape closes it">
     <Row gap="sm" wrap>
       <Popover openInitially>
         {#snippet anchor(toggle, open)}

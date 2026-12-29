@@ -8,7 +8,7 @@
   // an explanation. Its surface is a Bubble (pad-md inside, the children gap-sm apart by default).
   // It shows in the top layer, so a modal or a panel around the trigger does not hide it. It opens
   // below the trigger, or above when there is no room (with up, the other way round), and a press
-  // outside, Escape or Tab closes it; the placement is Dropdown's. A list of actions is a menu
+  // outside or Escape closes it; the placement is Dropdown's. A list of actions is a menu
   // (Dropdown with menu), not a Popover.
   //
   // flush drops the padding: the content reaches the edges and stacks with gap 0, so lists and

@@ -25,10 +25,10 @@ toast.error('The file could not be read');
 
 | Member | Description |
 | --- | --- |
-| `toast.show(msg, kind?)` | Shows a message, of kind `info` by default |
+| `toast.show(msg, kind?)` | Shows a message: `info` (the default) or `error` |
 | `toast.error(msg)` | Shows a failure |
 | `toast.dismiss(id)` | Removes a toast before its time |
-| `toast.items` | The toasts on screen, oldest first |
+| `toast.items` | The toasts not gone yet, oldest first (`ToastItem[]`) |
 | `TOAST_DURATION` | How long a toast stays, 3200ms |
 
 `show` and `error` return the id of the new toast.

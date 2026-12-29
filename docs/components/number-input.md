@@ -28,8 +28,8 @@ over `width`.
 | `error` | `false` | The line turns red |
 | `disabled` | `false` | Cannot be focused or changed |
 | `readonly` | `false` | Can be focused and selected, not changed |
-| `oninput` | | Every key stroke |
-| `onchange` | | The committed value |
+| `oninput` | | Called with the event of every key stroke |
+| `onchange` | | Called with the event when the value is committed |
 
 ## Contract
 

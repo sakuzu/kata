@@ -25,13 +25,14 @@ the details in `children`, and a menu button in `actions`.
 
 ## Contract
 
-A line around it on the panel surface; the picture reaches the edges,
-and only the body has padding (pad-md). The body is a Stack with gap 0,
-so a title and a caption are set by their line heights. A pressed
-element covers the whole tile and shows the raise surface on hover and
-the focus ring inside; the actions sit above it, gap-sm from the body,
-and below 24rem over the top right of the picture. Selected is a blue
-line of two inside. Controls inside are small buttons.
+A line around it on the panel surface; the picture reaches the edges, and
+only the body has padding (pad-md). The body is a Stack with gap 0, so a
+title and a caption are set by their line heights. A pressed element covers
+the whole tile and shows the raise surface on hover and the focus ring
+inside; the actions sit above it, gap-sm from the body, and below 24rem over
+the bottom right of the picture, when there is one, so that they take no
+width from the title. Selected is a blue line of two inside. Controls inside
+are small buttons.
 
 ## Example
 

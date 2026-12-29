@@ -18,7 +18,7 @@ as clearing with Escape, are the application's, through `onkeydown`.
 | `id` | | The id of the input |
 | `disabled` | `false` | Cannot be focused or changed |
 | `onkeydown` | | The keys |
-| `oninput` | | Every key stroke |
+| `oninput` | | Called with the event of every key stroke |
 
 ## Contract
 

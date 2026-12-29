@@ -28,16 +28,16 @@ every row it is given; for thousands of rows, use a LayerTree with a
 ## Contract
 
 The rows touch; the tree's outline is the edges of its rows, and the
-distance to what is around it belongs to the Stack it is in. The depth
-of a row is its own `depth`, so the elements between the tree and its
-rows may be flat, or nested in groups that the sortable action reorders
-separately; a group needs no distance of its own. Flat rows tell their
-place with `aria-posinset` and `aria-setsize`. In a `flat` tree the rows keep no
-room for the chevron, so their text starts where the head of a
+distance to what is around it belongs to the Stack it is in. The depth of a
+row is its own `depth`, so the elements between the tree and its rows may be
+flat, or nested in groups that the sortable action reorders separately; a
+group needs no distance of its own. Rows that are not nested in groups tell
+their place with `aria-posinset` and `aria-setsize`. In a `flat` tree the
+rows keep no room for the chevron, so their text starts where the head of a
 [SectionHeader](section-header.md) does. A row takes its height from its
-content; `rows` raises the least height of every row to the height of a
-list item with a mark, a control, a thumbnail or two lines, so that rows
-with different content are the same height.
+content; `rows` raises the least height of every row to the height of a list
+item with a mark, a control, a thumbnail or two lines, so that rows with
+different content are the same height.
 
 ## Example
 

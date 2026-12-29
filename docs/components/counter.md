@@ -6,8 +6,9 @@ items.
 ## When to use
 
 Use it on an icon button (through Button's `badge`) or beside a name.
-The application rounds 100 and more to "99+". A word that tells a state
-is a [Badge](badge.md), and one that tells a kind a [Tag](tag.md).
+Button's `badge` shows 100 and more as "99+"; elsewhere the application
+writes it so. A word that tells a state is a [Badge](badge.md), and one that
+tells a kind a [Tag](tag.md).
 
 ## Props
 

@@ -15,8 +15,8 @@ how much of the screen it takes.
 | `stage` | `half` | The height: `peek`, `half` or `full` (bindable) |
 | `stages` | all three | The heights offered, lowest first |
 | `onstage` | | Called when the height changes |
-| `closable` | `false` | Below the lowest height, it closes |
-| `onclose` | | Called when it closes |
+| `closable` | `false` | Dragged below the lowest height, it asks to close |
+| `onclose` | | Called when it asks to close: take it off the screen |
 | `pane` | `false` | The content is a panel with its own head |
 | `label` | | The accessible name of the sheet |
 | `name` | | Tells several sheets apart (`data-sheet`) |
@@ -29,21 +29,21 @@ how much of the screen it takes.
 ## Contract
 
 It is placed absolutely at the bottom of its frame, which must be a
-positioned element, with the panel surface and a strong line along its
-top. The order inside is fixed: a handle gap-md high (a bar of two
-lines), the head, the content and the foot; only the content shrinks and
-scrolls, and it has no padding. `peek` is as high as the handle and the
-head, `half` is the content's height up to half the frame (a taller
-content scrolls there, inside the panel with `pane`, through a wrapper of
-the application as tall as its place too) and `full` all of the frame. A
-press on the handle steps up through the heights and returns to the
-lowest; ArrowUp and ArrowDown on the handle step up and down; a drag
-follows the pointer and snaps to the nearest height on release. A drag
-that ends above the height it started from never snaps to a lower one,
-nor one that ends below it to a higher one, and the click that ends a
-drag does not step. With `closable`, a drag well below the lowest height,
-or ArrowDown there, closes it. The handle's name is the `sheetHeight`
-message.
+positioned element, with the panel surface and a strong line along its top.
+The order inside is fixed: a handle gap-md high (a bar of two lines), the
+head, the content and the foot; only the content shrinks and scrolls, and it
+has no padding. `peek` is as high as the handle, the head and the foot,
+`half` is the content's height up to half the frame (a taller content
+scrolls there, inside the panel with `pane`, through a wrapper of the
+application as tall as its place too) and `full` all of the frame. A press
+on the handle steps up through the heights and returns to the lowest;
+ArrowUp and ArrowDown on the handle step up and down; a drag follows the
+pointer and snaps to the nearest height on release. A drag that ends above
+the height it started from never snaps to a lower one, nor one that ends
+below it to a higher one, and the click that ends a drag does not step. With
+`closable`, a drag well below the lowest height, or ArrowDown there, calls
+`onclose`; the sheet stays until the application takes it away. The handle's
+name is the `sheetHeight` message.
 
 ## Example
 

@@ -4,10 +4,10 @@ NativeSelect is a select that opens the browser's own list.
 
 ## When to use
 
-Use it for long lists (languages, time zones) and on phones. `groups`
-puts options under headings; an option can be `disabled` to show that it
-cannot be chosen now. `placeholder` adds a first line while nothing is
-chosen. For options with a description use a [Select](select.md).
+Use it for long lists (languages, time zones) and on phones. `groups` puts
+options under headings; an option of `options` can be `disabled` to show
+that it cannot be chosen now. `placeholder` adds a first line while nothing
+is chosen. For options with a description use a [Select](select.md).
 
 ## Props
 

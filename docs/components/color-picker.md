@@ -26,7 +26,7 @@ default colors).
 | `onpick` | | Called at each change with the color and its name |
 | `oninput` | | Called with each color while it is dragged |
 | `oncommit` | | Called once with the color settled on and its name |
-| `onclose` | | Called by the close button |
+| `onclose` | | Called by the close button, which shows without it too |
 
 ## Contract
 

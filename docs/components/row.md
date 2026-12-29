@@ -14,7 +14,7 @@ that may not fit takes `wrap`.
 
 | Prop | Default | Description |
 | --- | --- | --- |
-| `gap` | `sm` | `0`, `2xs`, `sm`, `md` or `lg` |
+| `gap` | `sm` | `'0'` (a string), `2xs`, `sm`, `md` or `lg` |
 | `between` | `false` | Pushes the first and last items to the two ends |
 | `wrap` | `false` | Moves items that do not fit to the next line |
 | `align` | `center` | `first`, `start`, `end` or `stretch` |

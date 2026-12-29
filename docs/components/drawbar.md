@@ -61,14 +61,14 @@ they fit. In the menu a tool shows its icon and a switch a check mark
 when it is on, each with its key. The widths are measured again when the
 container or the text size changes; the buttons never shrink.
 
-With `column`, the tools and the switches stand in one column, the tools
-of a group gap-2xs apart and the groups gap-md apart, and the bar has
+With `column`, the tools and the switches stand in one column, the tools of
+a group gap-2xs apart and the groups gap-md apart, and the bar has
 `aria-orientation="vertical"`. It is in the flow of its container
 (`position: static`), so `bottom` does not apply and the container places
 it, as the place above the Fab of a [Shell](../workbench/shell.md) does;
-nothing folds into More. Taller than its place, the column scrolls and
-shows its scrollbar beside the tools, and grows wider by it, so that the
-tools keep their width
+nothing folds into More, and the popover of a switch opens beside the
+column. Taller than its place, the column scrolls and shows its scrollbar
+beside the tools, and grows wider by it, so that the tools keep their width
 ([Regions that scroll](../layout.md#regions-that-scroll)).
 
 ## Example

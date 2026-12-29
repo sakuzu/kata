@@ -5,6 +5,7 @@
   import { createNarrow } from '../lib/viewport.svelte.js';
   import { getMessages } from '../messages.js';
   import Actions from './Actions.svelte';
+  import Block from './Block.svelte';
   import Button from './Button.svelte';
   import Footer from './Footer.svelte';
   import Icon from './Icon.svelte';
@@ -163,6 +164,13 @@
   {#if primary}{@render primary()}{:else if status}{@render statusLead()}{/if}
 {/snippet}
 
+{#snippet bodyActions()}
+  <Actions
+    lead={lead ?? (status && primary ? statusLead : undefined)}
+    secondary={bodySecondary}
+  />
+{/snippet}
+
 {#snippet surface()}
   {#if full}
     <Toolbar
@@ -184,15 +192,11 @@
   <div class="body" data-inset={flush ? undefined : true} class:flush>
     {#if flush}
       {@render children()}
+      {#if full && hasBodyActions}<Block>{@render bodyActions()}</Block>{/if}
     {:else}
       <Stack gap="md">
         {@render children()}
-        {#if full && hasBodyActions}
-          <Actions
-            lead={lead ?? (status && primary ? statusLead : undefined)}
-            secondary={bodySecondary}
-          />
-        {/if}
+        {#if full && hasBodyActions}{@render bodyActions()}{/if}
       </Stack>
     {/if}
   </div>

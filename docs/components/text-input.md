@@ -26,7 +26,7 @@ lists values that may be picked or typed over. For several lines use a
 | `error` | `false` | The line turns red |
 | `disabled` | `false` | Cannot be focused or changed |
 | `readonly` | `false` | Can be focused and selected, not changed |
-| `oninput`, `onchange` | | Every key stroke, and the committed value |
+| `oninput`, `onchange` | | Called with the event: each key stroke, the commit |
 | `onkeydown`, `onblur` | | Passed to the input |
 
 Other attributes (`aria-*`, `inputmode`, `maxlength`) go to the input.

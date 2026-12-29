@@ -18,7 +18,7 @@ other page is a [Page](page.md).
 | `crumbs` | `[]` | The trail to the page, `{ label, href?, onclick? }[]` |
 | `crumbsLabel` | | The name of the trail |
 | `tabs` | | The tabs, `{ id, label, href? }[]` |
-| `current` | | The id of the current tab |
+| `current` | | The id of the current tab; without it no tabs show |
 | `tabsLabel` | | The name of the tabs |
 | `onselect` | | Called with the id of the tab that is opened |
 | `titleEnd` | | A borderless icon button beside the title (a snippet) |

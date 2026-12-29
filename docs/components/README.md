@@ -138,8 +138,9 @@ any icon component, such as another Lucide icon.
 ## Helpers
 
 - `setFontScale`, `readFontScale`, `fontScaleLabel` and `FONT_SCALES` set
-  and read the text size setting (`data-font-scale` on the root element)
-  and remember it under `FONT_SCALE_STORAGE_KEY` in local storage.
+  and read the text size setting (`data-font-scale` on the root element; a
+  `FontScale` is `default`, `large`, `larger`, `largest` or `max`) and
+  remember it under `FONT_SCALE_STORAGE_KEY` in local storage.
 - `createNarrow` and `isNarrowerThan` tell whether the window is narrower
   than a width in rem, as the layouts' container queries do; `WIDTHS`
   holds the three widths (24, 48 and 64rem). Inside a

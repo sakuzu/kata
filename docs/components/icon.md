@@ -4,9 +4,13 @@ Icon draws a line icon in the color of the text around it.
 
 ## When to use
 
-Use it beside text, in a button or at the start of a list item. `name`
-takes a name from the [icons](#icons) or any icon component, such as a
-Lucide icon. A button that shows only an icon needs an `aria-label`.
+Use it beside text, in a button or at the start of a list item. `name` takes
+a name from the [icons](#icons) or any icon component, such as a Lucide
+icon. A button that shows only an icon needs an `aria-label`. An icon
+component takes a `class` and puts it on its root `<svg>`, which gives it
+its size and its stroke; draw it with `currentColor`. `IconName` is the type
+of a name from `icons`, `IconComponent` of an icon component, and
+`IconSource` of either, as every `icon` prop takes them.
 
 ## Props
 

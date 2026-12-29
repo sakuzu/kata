@@ -22,7 +22,7 @@ through `onkeydown`.
 | `id` | | The id of the textarea |
 | `error` | `false` | The line turns red |
 | `disabled` | `false` | Cannot be focused or changed |
-| `onchange`, `onblur` | | The committed value, and the loss of focus |
+| `onchange`, `onblur` | | Called with the event: the commit, losing the focus |
 | `onkeydown` | | The keys |
 | `el` | | The textarea element (bindable) |
 

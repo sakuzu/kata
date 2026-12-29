@@ -34,21 +34,25 @@ Escape and the close button. A modal does not open another modal.
 
 ## Contract
 
-A modal is a `<dialog>` opened with `showModal()`: the page behind is
-inert, the focus stays inside and a scrim covers the rest. From top to
-bottom it holds the head (a [Toolbar](toolbar.md) with an h2 title on
-one line and a close button, a line below), the band for steps, the body
-and the [Footer](footer.md), which orders the actions. Only the body shrinks and
-scrolls. The body has pad-md inside and its children are gap-md apart.
-The width is 25, 35, 45 or 60rem and the modal is at least gap-lg from
-the edges of the screen. It opens with the focus on the first input of
-the body, else on the primary action (a confirmation, on its first
-action). Escape, the close button and a
-press on the scrim close it (a confirmation ignores the scrim, a
-persistent modal ignores all three). Below 48rem it fills the screen:
-the close button (or back) starts the head, the primary action ends it,
-and the other actions move to the end of the body. Its messages are
-`close` and `back`.
+A modal is a `<dialog>` opened with `showModal()`: the page behind is inert,
+the focus stays inside and a scrim covers the rest. From top to bottom it
+holds the head (a [Toolbar](toolbar.md) with an h2 title on one line and a
+close button, a line below), the band for steps, the body and the
+[Footer](footer.md), which orders the actions. Only the body shrinks and
+scrolls. The body has pad-md inside and its children are gap-md apart. The
+width is 25, 35, 45 or 60rem and the modal is at least gap-lg from the edges
+of the screen. It opens with the focus on the first input of the body, else
+on the primary action (a confirmation, on its first action). `onclose` is
+called on the close event of the dialog, a moment after it closes; when the
+modal opens again before that, it is not called for the time before. Escape,
+the close button and a press on the scrim close it (a confirmation ignores
+the scrim, a persistent modal ignores all three). Below 48rem it fills the
+screen: the close button (or back) starts the head, unless the modal is
+persistent, and the primary action ends it. `lead`, `status` and `secondary`
+move to the end of the body, in a [Block](block.md) of their own with
+`flush`. `cancel` does not show, since the close button does its work, nor
+does `secondary` with `onback`: give the way out of a persistent modal as
+`primary`. Its messages are `close` and `back`.
 
 ## Example
 

@@ -11,7 +11,7 @@
   // The picture reaches the edges (no padding), so it goes in thumb; the title and the details go
   // in children. Only the body has padding (pad-md); its content is a Stack gap 0 (a title and a
   // caption are text, trimmed at the body's edges only). Actions sit at the top right of the body,
-  // above the area that is pressed; below 24rem they move over the top right of the picture.
+  // above the area that is pressed; below 24rem they move over the bottom right of the picture.
   //
   //   <Gtile href="/documents/1" label="Riverside plan">
   //     {#snippet thumb()}<Thumbnail size="full" src={url} />{/snippet}
@@ -52,7 +52,7 @@
   {#if thumb}<span class="thumbseat">{@render thumb()}</span>{/if}
   <span class="body" data-inset data-edge-pass>
     <span class="main"><Stack gap={0}>{@render children()}</Stack></span>
-    {#if actions}<span class="actions">{@render actions()}</span>{/if}
+    {#if actions}<span class="actions" class:over={!!thumb}>{@render actions()}</span>{/if}
   </span>
 </div>
 
@@ -115,12 +115,12 @@
     display: flex;
     pointer-events: auto;
   }
-  // When the body is too narrow (a large text size), the actions move over the picture so that
-  // they take no width from the body
+  // When the body is too narrow (a large text size), the actions move over the picture, right above
+  // the body, so that they take no width from it
   @include tiny {
-    .actions {
+    .actions.over {
       position: absolute;
-      top: pad(sm);
+      bottom: calc(100% + #{pad(sm)});
       right: pad(sm);
     }
   }

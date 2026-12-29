@@ -21,7 +21,7 @@ should separate the groups. On a page, use [Section](section.md).
 | `actions` | | An action on the right of the head (a snippet) |
 | `flush` | `false` | The content reaches the edges |
 | `rule` | `false` | Draws a line above the group |
-| `gap` | `sm` | `0`, `sm` or `md` between the content's children |
+| `gap` | `sm` | `0`, `sm` or `md` between the children; not with `flush` |
 | `children` | required | The content |
 
 ## Contract

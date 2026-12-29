@@ -160,6 +160,30 @@ describe('Modal', () => {
     expect(container.querySelector('dialog')).toBeNull();
     expect(container.querySelector('[data-role="modal"][data-inline]')).not.toBeNull();
   });
+
+  it('keeps its other actions in the body on a narrow screen, with flush too', async () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      for (const flush of [false, true]) {
+        const { container, unmount } = render(Modal, {
+          open: true,
+          flush,
+          title: 'Pages',
+          children: html('<p>Body</p>'),
+          lead: html('<button>Delete</button>'),
+          secondary: html('<button>Duplicate</button>'),
+          primary: html('<button>Save</button>'),
+        });
+        await settle();
+        const names = [...container.querySelectorAll('.body button')].map((b) => b.textContent);
+        expect(names, `flush: ${flush}`).toEqual(expect.arrayContaining(['Delete', 'Duplicate']));
+        unmount();
+      }
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
+  });
 });
 
 describe('Confirm', () => {
