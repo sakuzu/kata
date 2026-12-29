@@ -4,7 +4,7 @@ All notable changes to `@sakuzu/kata` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 follows semantic versioning.
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-29
 
 LayerTree draws only the rows in sight of a tree of any size, and drags
 its rows itself. What changes for existing callers is the shape of its
