@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,m as a,q as o,r as s}from"./Stack-CcJSMiMe.js";var c=t(`<div class="grid svelte-1a4xwt6" data-role="grid"><!></div>`);function l(t,l){let u=s(l,`cols`,3,2),d=s(l,`gap`,3,`md`);var f=c(),p=r(f);e(p,()=>l.children),i(f),o(()=>{a(f,`data-cols`,u()),a(f,`data-gap`,d())}),n(t,f)}export{l as t};

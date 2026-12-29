@@ -1,0 +1,1 @@
+import{_ as a,o as i,c as t,a2 as e}from"./chunks/framework.BGlkWkwp.js";const E=JSON.parse('{"title":"kata","description":"","frontmatter":{},"headers":[],"relativePath":"index.md","filePath":"README.md"}'),n={name:"index.md"};function h(l,s,k,p,r,d){return i(),t("div",null,[...s[0]||(s[0]=[e("",12)])])}const c=a(n,[["render",h]]);export{E as __pageData,c as default};

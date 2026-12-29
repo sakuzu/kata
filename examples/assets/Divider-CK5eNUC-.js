@@ -1,0 +1,1 @@
+import{F as e,N as t,b as n,q as r,r as i}from"./Stack-CcJSMiMe.js";var a=e(`<div data-role="rule" role="separator"></div>`);function o(e,o){let s=i(o,`inset`,3,!1),c=i(o,`gap`,3,!1);var l=a();let u;r(()=>u=n(l,1,`rule svelte-orutl9`,null,u,{inset:s(),gap:c()})),t(e,l)}export{o as t};

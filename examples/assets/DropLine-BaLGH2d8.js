@@ -1,0 +1,1 @@
+import{F as e,N as t,q as n,r,y as i}from"./Stack-CcJSMiMe.js";var a=e(`<div class="drop-line svelte-1bnxscp" data-role="rule" aria-hidden="true"><span class="bar svelte-1bnxscp"><span class="dot svelte-1bnxscp"></span></span></div>`);function o(e,o){let s=r(o,`depth`,3,0);var c=a();let l;n(()=>l=i(c,``,l,{"--kata-tree-depth":s()})),t(e,c)}export{o as t};

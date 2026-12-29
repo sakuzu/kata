@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,tt as a}from"./Stack-CcJSMiMe.js";var o=t(`<div class="group svelte-y7vxet" data-role="box" data-multi=""><div class="main svelte-y7vxet"><!></div> <div class="act svelte-y7vxet"><!></div></div>`);function s(t,s){var c=o(),l=r(c),u=r(l);e(u,()=>s.children),i(l);var d=a(l,2),f=r(d);e(f,()=>s.action),i(d),i(c),n(t,c)}export{s as t};

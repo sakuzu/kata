@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i}from"./Stack-CcJSMiMe.js";var a=t(`<div class="head svelte-1enedqr" data-role="list-item" data-h="list-item"><span class="label svelte-1enedqr"><!></span></div>`);function o(t,o){var s=a(),c=r(s),l=r(c);e(l,()=>o.children),i(c),i(s),n(t,s)}export{o as t};

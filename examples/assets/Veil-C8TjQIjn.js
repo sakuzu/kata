@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,m as a,q as o,r as s}from"./Stack-CcJSMiMe.js";var c=t(`<div class="veil svelte-5uuazi" data-role="veil" data-outline=""><!></div>`);function l(t,l){let u=s(l,`busy`,3,!1);var d=c(),f=r(d);e(f,()=>l.children),i(d),o(()=>a(d,`aria-busy`,u()||void 0)),n(t,d)}export{l as t};

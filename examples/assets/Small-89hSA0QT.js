@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,y as a}from"./Stack-CcJSMiMe.js";var o=t(`<div><!></div>`);function s(t,s){var c=o();a(c,``,{},{"--kata-box":`var(--kata-height-button-sm)`});var l=r(c);e(l,()=>s.children),i(c),n(t,c)}export{s as t};

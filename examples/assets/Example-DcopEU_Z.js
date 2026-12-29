@@ -1,0 +1,1 @@
+import{$ as e,E as t,F as n,N as r,P as i,Q as a,_t as o,t as s}from"./Stack-CcJSMiMe.js";var c=n(`<main class="example" data-audit=""><!></main>`);function l(n,l){var u=c(),d=a(u);s(d,{gap:`xl`,children:(n,a)=>{var o=i(),s=e(o);t(s,()=>l.children),r(n,o)},$$slots:{default:!0}}),o(u),r(n,u)}export{l as t};

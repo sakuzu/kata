@@ -1,0 +1,1 @@
+import{F as e,N as t}from"./Stack-CcJSMiMe.js";var n=e(`<div class="sep svelte-fjeccq" data-role="rule" role="separator"></div>`);function r(e){var r=n();t(e,r)}export{r as t};

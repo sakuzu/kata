@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,b as a,q as o}from"./Stack-CcJSMiMe.js";var s=t(`<span data-role="mark" data-h="badge"><span class="t svelte-1k4hygu"><!></span></span>`);function c(t,c){var l=s(),u=r(l),d=r(u);e(d,()=>c.children),i(u),i(l),o(()=>a(l,1,`tag ${c.tone??``??``}`,`svelte-1k4hygu`)),n(t,l)}export{c as t};

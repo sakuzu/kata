@@ -1,0 +1,1 @@
+import{$ as e,E as t,N as n,P as r}from"./Stack-CcJSMiMe.js";import{t as i}from"./Section-Bw2agLsf.js";function a(a,o){i(a,{get title(){return o.title},get note(){return o.description},get status(){return o.status},gap:`lg`,children:(i,a)=>{var s=r(),c=e(s);t(c,()=>o.children),n(i,s)},$$slots:{default:!0}})}export{a as t};

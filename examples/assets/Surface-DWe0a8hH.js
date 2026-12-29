@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,q as a,y as o}from"./Stack-CcJSMiMe.js";var s=t(`<div class="surface" data-role="surface"><!></div>`);function c(t,c){var l=s();let u;var d=r(l);e(d,()=>c.children),i(l),a(()=>u=o(l,``,u,{"max-width":c.width})),n(t,l)}export{c as t};

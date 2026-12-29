@@ -1,0 +1,1 @@
+import{E as e,F as t,N as n,Q as r,_t as i,b as a,q as o,r as s}from"./Stack-CcJSMiMe.js";var c=t(`<span data-role="markbox" data-h="icon"><!></span>`);function l(t,l){let u=s(l,`glyph`,3,!1);var d=c();let f;var p=r(d);e(p,()=>l.children),i(d),o(()=>f=a(d,1,`markbox svelte-1ies92c`,null,f,{glyph:u()})),n(t,d)}export{l as t};
