@@ -29,9 +29,9 @@
   // data-drop-into outlines the row in blue, as the container a dragged row would go into. The
   // right and left arrow keys open and close a row that has the focus.
   //
-  // A finger or a pen on the row scrolls the page (touch-action: pan-y); on the grip it does not
-  // (none), so the grip can pick the row up. On a screen with a coarse pointer the grip always
-  // shows.
+  // A finger or a pen on the row scrolls and zooms the page (touch-action: manipulation); on the
+  // grip it does not (none), so the grip can pick the row up. On a screen with a coarse pointer the
+  // grip always shows.
   //
   //   <TreeRow depth={1} expandable bind:expanded sel onclick={pick}>
   //     Background
@@ -223,7 +223,7 @@
   .tree-row {
     min-width: 0;
     flex: none;
-    touch-action: pan-y;
+    touch-action: manipulation;
   }
   // The list item, indented by the depth; it holds the grip
   .tree-row > :global([data-role='list-item']) {

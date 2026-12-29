@@ -81,11 +81,14 @@ describe('InlineEdit', () => {
 
   it('keeps the box until the press that takes the focus away is over, and commits at once', async () => {
     const onCommit = vi.fn();
+    const onclose = vi.fn();
     const { getByRole, queryByRole } = render(InlineEdit, {
       value: 'Plan',
       placeholder: 'Name',
       onCommit,
+      onclose,
     });
+    expect(onclose).not.toHaveBeenCalled();
     await fireEvent.click(getByRole('button', { name: 'Name' }));
     await tick();
     const input = getByRole('textbox') as HTMLInputElement;
@@ -101,7 +104,9 @@ describe('InlineEdit', () => {
     await fireEvent.mouseUp(document.body);
     await fireEvent.click(document.body);
     expect(queryByRole('textbox')).toBe(input);
+    expect(onclose).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(queryByRole('textbox')).toBeNull());
+    expect(onclose).toHaveBeenCalledOnce();
     expect(getByRole('button', { name: 'Name' }).textContent).toContain('Final plan');
     expect(onCommit).toHaveBeenCalledOnce();
   });

@@ -281,6 +281,34 @@ describe('LayerTree', () => {
     expect(onrename).toHaveBeenCalledOnce();
   });
 
+  it('keeps the box of a name until the press that ends the edit is over', async () => {
+    const onrename = vi.fn();
+    const { container, getByRole, queryByRole } = render(LayerTree, {
+      nodes: sample(),
+      label: 'Layers',
+      expanded: open,
+      onrename,
+    });
+    await fireEvent.keyDown(row(container, 'b'), { key: 'F2' });
+    await settle();
+    const input = getByRole('textbox', { name: 'Name' });
+    await fireEvent.input(input, { target: { value: 'Bridge' } });
+    // A press on another row: the rows do not move before its click
+    await fireEvent.mouseDown(row(container, 'c'));
+    await fireEvent.blur(input);
+    await settle();
+    expect(onrename).toHaveBeenCalledExactlyOnceWith('b', 'Bridge');
+    expect(queryByRole('textbox')).toBe(input);
+    await fireEvent.mouseUp(row(container, 'c'));
+    await fireEvent.click(row(container, 'c'));
+    await vi.waitFor(() => expect(queryByRole('textbox')).toBeNull());
+    expect(onrename).toHaveBeenCalledOnce();
+    // It can be changed again
+    await fireEvent.keyDown(row(container, 'b'), { key: 'F2' });
+    await settle();
+    expect(document.activeElement).toBe(getByRole('textbox', { name: 'Name' }));
+  });
+
   it('moves the focus with the arrow keys, Home and End', async () => {
     const { container } = render(LayerTree, { nodes: sample(), label: 'Layers', expanded: open });
     const b = row(container, 'b');
@@ -640,6 +668,10 @@ describe('LayerTree', () => {
     const select = new Event('selectstart', { bubbles: true, cancelable: true });
     row(container, 'b').dispatchEvent(select);
     expect(select.defaultPrevented).toBe(true);
+    // Nor an image or a link of the row dragged by the browser
+    const native = new Event('dragstart', { bubbles: true, cancelable: true });
+    row(container, 'c').dispatchEvent(native);
+    expect(native.defaultPrevented).toBe(true);
     await fireEvent.pointerMove(window, init(200, yOf(2, 0.1)));
     const copy = container.querySelector<HTMLElement>('[data-drag-copy]');
     expect(copy && getComputedStyle(copy).position).toBe('fixed');
@@ -647,6 +679,9 @@ describe('LayerTree', () => {
     const after = new Event('selectstart', { bubbles: true, cancelable: true });
     row(container, 'b').dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
+    const free = new Event('dragstart', { bubbles: true, cancelable: true });
+    row(container, 'c').dispatchEvent(free);
+    expect(free.defaultPrevented).toBe(false);
   });
 
   it.each(['touch', 'pen'] as const)(

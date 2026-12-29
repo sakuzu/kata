@@ -294,7 +294,10 @@ export class TreeDrag {
     window.addEventListener('contextmenu', this.#onMenu);
     window.addEventListener('blur', this.#onCancel);
     // No text is selected while pressing and dragging
-    window.addEventListener('selectstart', this.#noSelect, true);
+    window.addEventListener('selectstart', this.#noDefault, true);
+    // Nor does the browser drag an image, a link or selected text of the row in its own way, which
+    // would take the pointer from this drag
+    window.addEventListener('dragstart', this.#noDefault, true);
   }
 
   /** Ends a drag without a drop, and forgets a press */
@@ -362,7 +365,7 @@ export class TreeDrag {
 
   #onScroll = () => this.refresh();
 
-  #noSelect = (e: Event) => e.preventDefault();
+  #noDefault = (e: Event) => e.preventDefault();
 
   // The click that follows a drag does not press the row it ends on. It is heard, once, on the
   // element that captures the pointer, which holds the rows: right after the release, or, when the
@@ -495,8 +498,9 @@ export class TreeDrag {
       this.#last = now;
       const page = el === document.scrollingElement;
       const box = el.getBoundingClientRect();
-      const top = page ? 0 : box.top;
-      const bottom = page ? window.innerHeight : box.bottom;
+      // Its part in the window, whose edges the pointer can reach
+      const top = page ? 0 : Math.max(0, box.top);
+      const bottom = page ? window.innerHeight : Math.min(window.innerHeight, box.bottom);
       // Away from the edges the scrolling stops; a frame of no time moves nothing but goes on
       const speed = scrollStep(this.#y, top, bottom, this.#dwell, 1);
       if (speed === 0) return;
@@ -527,7 +531,8 @@ export class TreeDrag {
     window.removeEventListener('pointercancel', this.#onCancel);
     window.removeEventListener('contextmenu', this.#onMenu);
     window.removeEventListener('blur', this.#onCancel);
-    window.removeEventListener('selectstart', this.#noSelect, true);
+    window.removeEventListener('selectstart', this.#noDefault, true);
+    window.removeEventListener('dragstart', this.#noDefault, true);
     window.removeEventListener('keydown', this.#onKey, true);
     this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
     this.#scrollTarget = null;

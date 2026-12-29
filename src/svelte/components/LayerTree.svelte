@@ -216,6 +216,8 @@
   // the one being dragged
   let focusId = $state<string | null>(null);
   let renaming = $state<string | null>(null);
+  // Whether its name is being changed; it ends before the box is gone (endRename)
+  let typing = $state(false);
   let draggingId = $state<string | null>(null);
 
   interface Drawn extends DrawnRow {
@@ -498,8 +500,12 @@
 
   // ---- Renaming ----
   function startRename(id: string) {
-    if (onrename) renaming = id;
+    if (!onrename) return;
+    renaming = id;
+    typing = true;
   }
+  // The box is gone: not before the press that ended the edit is over, so that the rows under it
+  // stay where they were pressed
   function endRename(id: string) {
     if (renaming !== id) return;
     renaming = null;
@@ -594,7 +600,7 @@
     if (at < rows.count) return rows.top(at);
     return rows.top(rows.count - 1) + rows.height(rows.count - 1);
   }
-  // The nearest element around the tree that may scroll, for the scrolling near its edges; the
+  // The nearest element around the tree that scrolls, for the scrolling near its edges; the
   // page's own scrolling above the body (a body with overflow-x hidden says auto, and does not)
   function scrollParent(): HTMLElement | null {
     for (
@@ -603,7 +609,7 @@
       el = el.parentElement
     ) {
       const y = getComputedStyle(el).overflowY;
-      if (y === 'auto' || y === 'scroll') return el;
+      if ((y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight) return el;
     }
     // The body scrolls on its own only when the root element does not take its overflow
     const body = document.body;
@@ -766,8 +772,9 @@
       <InlineEdit
         value={node.name}
         placeholder={getMessages().rename}
-        bind:editing={() => true, (v) => !v && endRename(node.id)}
+        bind:editing={typing}
         onCommit={(v) => onrename?.(node.id, v)}
+        onclose={() => endRename(node.id)}
       />
     </span>
   {:else}

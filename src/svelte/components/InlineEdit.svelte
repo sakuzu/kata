@@ -30,6 +30,7 @@
     multiline = false,
     editing = $bindable(false),
     onCommit,
+    onclose,
     label,
   }: {
     value?: string;
@@ -43,6 +44,11 @@
     multiline?: boolean;
     /** Called when the value has changed, with the text trimmed at both ends */
     onCommit: (v: string) => void;
+    /**
+     * Called when the box is gone, committed or not: once the press that took the focus away is
+     * over. A caller that shows something else in place of the box changes it here
+     */
+    onclose?: () => void;
     /** The accessible name of the input and of the text (the placeholder by default) */
     label?: string;
     /** Whether it is being edited, for an application that holds back updates meanwhile */
@@ -108,6 +114,15 @@
       document.removeEventListener('mousedown', press, true);
       for (const type of releases) document.removeEventListener(type, release, true);
     };
+  });
+
+  let wasOpen = false;
+  $effect(() => {
+    if (open) wasOpen = true;
+    else if (wasOpen) {
+      wasOpen = false;
+      untrack(() => onclose?.());
+    }
   });
 
   function onblur() {

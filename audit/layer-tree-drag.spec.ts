@@ -66,6 +66,29 @@ test('a mouse reorders the rows of a layer and moves a row into another layer', 
   );
 });
 
+test('a row is dragged from an image in it, which the browser would drag on its own', async ({
+  page,
+}) => {
+  await page.goto('/layer-tree/', { waitUntil: 'networkidle' });
+  const t = tree(page);
+  const pond = rowOf(t, 'pond');
+  await pond.evaluate((el) => {
+    const img = document.createElement('img');
+    img.src =
+      'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/%3E';
+    img.style.cssText = 'position: absolute; left: 50%; width: 16px; height: 16px';
+    el.append(img);
+  });
+  const img = await pond.locator('img').boundingBox();
+  const river = await rowOf(t, 'river').boundingBox();
+  if (!img || !river) throw new Error('no box');
+  await page.mouse.move(img.x + 8, img.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(img.x + 8, river.y + river.height * 0.1, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(async () => (await idsOf(t)).slice(4, 6)).toEqual(['pond', 'river']);
+});
+
 test('held at the bottom edge, the page scrolls to the end of the list and stops there', async ({
   page,
 }) => {
