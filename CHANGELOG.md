@@ -7,48 +7,74 @@ follows semantic versioning.
 ## [2.0.0] - Unreleased
 
 LayerTree draws only the rows in sight of a tree of any size, and drags
-its rows itself. Its props stay as they were; what changes for existing
-callers is the shape of its DOM (flat rows) and that touch and a pen drag
-a row by its grip only. `overflowEdges`, which no component used since
-1.6.0, is gone.
+its rows itself. What changes for existing callers is the shape of its
+DOM (flat rows), that touch and a pen drag a row by its grip only, and two
+new required fields in `TreeMove`. `overflowEdges`, which no component
+used since 1.7.0, is gone. [From 1.x to 2.0.0](#from-1x-to-200) lists what
+to change and what to check.
 
-- Added: `source` on LayerTree, the rows that show read by position
-  (`TreeSource` of `TreeRowData`), instead of `nodes`. The source tells
-  which rows are selected and open; `onselect` then gets the row pressed
-  and the keys held only.
-- Added: `scroller` on LayerTree, the element that scrolls the tree. With
-  it only the rows in sight and four before and after them are in the DOM,
-  the keys and a drag reach the others by position, and what is seen
-  stays in its place when rows above it come, go or change their height.
+### LayerTree
+
+- Added: `source`, the rows that show read by position (`TreeSource` of
+  `TreeRowData`), instead of `nodes`, which is no longer required. The
+  source tells which rows are selected and open; `onselect` then gets the
+  row pressed and the keys held only.
+- Added: `scroller`, the element that scrolls the tree. With it only the
+  rows in sight and four before and after them are in the DOM, the keys
+  and a drag reach the others by position, and what is seen stays in its
+  place when rows above it come, go or change their height.
+- Added: `ref` and `side` in `TreeMove`, the child of the new parent the
+  node landed next to and the side of it. Before the first child, `ref` is
+  that child and `side` is `above`; `ref` is `null` for a node dropped on
+  the parent itself and in an empty parent. `index` counts as before.
+- Changed: the rows are dragged with Pointer Events instead of SortableJS.
+  A mouse picks a row up anywhere but on its buttons, fields and subrows,
+  after 10px; a finger or a pen by its grip only, after 4px, so that a
+  swipe on a row scrolls and a tap selects. The rows stay in place: a
+  DropLine shows where the row would land, a group it would go into is
+  outlined, and a copy of the row follows the pointer. The element that
+  scrolls the tree scrolls near its edges, faster the longer the pointer
+  stays there. Escape, a canceled pointer and the window losing the focus
+  stop a drag. `gripOnly` keeps its meaning.
+- Changed: a drop on the middle of a closed group puts the node into it at
+  once, with `index` 0, and the group stays closed.
+- Changed: the rows are flat. Each one is a `treeitem` with `aria-level`,
+  `aria-posinset` and `aria-setsize`, and carries `data-sortable-item`,
+  `data-id` and `data-kind`, which were on an element around it. The
+  elements with the role `group` that held the children of a group are
+  gone, and so are `data-container` and the `sort*` classes. What
+  `subrows` draws is beside the row, no longer inside an element with
+  `data-id`.
+- Fixed: a press away from a name being edited makes its click. The box of
+  the name went away as soon as the press took the focus, and the rows
+  moved from the pointer.
+
+### Other components
+
 - Added: `scroller` on Panel (bindable), the element that scrolls its
   content.
-- Changed: LayerTree drags its rows itself, with Pointer Events, instead
-  of SortableJS. A mouse picks a row up anywhere but on its buttons,
-  fields and subrows, after 10px; a finger or a pen by its grip only,
-  after 4px, so that a swipe on a row scrolls and a tap selects. The rows
-  stay in place: a DropLine shows where the row would land, a group it
-  would go into is outlined, and a copy of the row follows the pointer.
-  The element that scrolls the tree scrolls near its edges, faster the
-  longer the pointer stays there. Escape, a canceled pointer and the
-  window losing the focus stop a drag. `gripOnly` keeps its meaning.
-- Changed: the rows of LayerTree are flat. Each one is a `treeitem` with
-  `aria-level`, `aria-posinset` and `aria-setsize`, and carries
-  `data-sortable-item`, `data-id` and `data-kind`, which were on an
-  element around it. The elements with the role `group` that held the
-  children of a group are gone.
-- Removed: `overflowEdges` and the `overflow-edges` mixin of the Sass
-  helpers. Every region that scrolls shows its scrollbar.
-- Added: `ref` and `side` in `TreeMove`, the child of the new parent next
-  to the place of a drop and the side of it (`null` and `above` at the
-  front of the parent). `index` counts as before.
+- Added: `onclose` on InlineEdit, called when the box is gone, whether the
+  text was committed or not.
 - Changed: TreeRow lets a finger on the row scroll the page and not on
   its grip (`touch-action`), always shows the grip on a screen with a
   coarse pointer, and has `data-dragging` while `dragging`. A row with
   `data-drop-into` is outlined in blue, as the group a dragged row would
   go into. The look of a row in a drag of the sortable action stays.
+- Removed: `overflowEdges` and the `overflow-edges` mixin of the Sass
+  helpers. Every region that scrolls shows its scrollbar.
+- Fixed: a side region floating over the stage in Shell no longer covers
+  the toolbar. On a stage too narrow for the whole toolbar between the
+  panes, a pane over a part of it ends gap-md above it, and the tools at
+  its ends can be pressed.
+- Fixed: a press on something under an InlineEdit that is being edited
+  makes its click. The box got lower as soon as the press took the focus
+  away, and what was pressed moved from the pointer: a button or a tab had
+  to be pressed twice. The edit is committed as before, and the box stays
+  until the press is over.
 - Fixed: Enter and Space on a button inside a ListItem that is pressed
   press the button. They pressed the item instead, so the button could
-  not be used with the keyboard.
+  not be used with the keyboard. As with a mouse, the click goes on to the
+  item unless the button stops it.
 - Fixed: a filled Button (`primary`, `danger-fill`) keeps its fill under
   the pointer and when pressed, which it lost in 1.9.0, and while its menu
   is open. It took the surface of the other buttons, on which its text
@@ -57,15 +83,60 @@ a row by its grip only. `overflowEdges`, which no component used since
 - Fixed: a Button and an option of Segmented show that they are pressed
   under a mouse as well, and the chosen option of Segmented keeps its fill
   when pressed.
-- Fixed: a press on something under an InlineEdit that is being edited
-  makes its click. The box got lower as soon as the press took the focus
-  away, and what was pressed moved from the pointer: a button or a tab had
-  to be pressed twice. The edit is committed as before, and the box stays
-  until the press is over.
-- Fixed: a side region floating over the stage in Shell no longer covers
-  the toolbar. On a stage too narrow for the whole toolbar between the
-  panes, a pane over a part of it ends gap-md above it, and the tools at
-  its ends can be pressed.
+- Fixed: ColorPicker shows a `value` set from outside while it is open,
+  such as by an undo. It kept the color it had, and the next change of one
+  component was built on it.
+- Fixed: a Modal, and a Confirm, that opens again right after it closed
+  stays open. The late close event of the time before closed it, and
+  Confirm reported a cancel. That event no longer calls `onclose`.
+- Fixed: a Modal closed with Escape stays closed. It opened again when the
+  button that took the focus as it opened has a Tooltip.
+- Fixed: a Modal with `flush` shows its `lead`, `status` and `secondary`
+  on a narrow screen, under the content. They were left out.
+- Fixed: the actions of a Gtile with a picture stand at the bottom right
+  of the picture in a tile narrower than 24rem.
+- Fixed: a CommentComposer with `autofocus` takes the focus once. It took
+  it again when what a focus listener of the page read changed.
+- Fixed: Dropdown no longer calls `onOpenChange` again when a state the
+  listener reads changes, or when the listener itself is replaced. It
+  calls it once at first, then each time it opens or closes.
+
+### From 1.x to 2.0.0
+
+To change, where you use it:
+
+1. `overflowEdges` and `@include overflow-edges`: remove them, and the
+   styles on `data-overflow-start` and `data-overflow-end`.
+2. Selectors into a LayerTree, in styles and in tests. The rows are one
+   list: `[role="group"]` and `data-container` are gone, and `data-id` is
+   on the `treeitem` itself, so `[data-id="x"] [role="treeitem"]` becomes
+   `[role="treeitem"][data-id="x"]`. Read the depth from `aria-level`.
+   Inside `subrows`, use the node the snippet receives instead of
+   `closest('[data-id]')`.
+3. Styles on `.sortghost`, `.sortchosen`, `.sortdrag` and `.sortfallback`
+   in a LayerTree: use `data-dragging` for the row picked up and
+   `data-drop-into` for the group it would go into. The classes of the
+   `sortable` action stay.
+4. A `TreeMove` your own code makes, in a test for example: add `ref` and
+   `side`.
+
+To check:
+
+1. `onmove` can name a closed group. Load its children first when they
+   are not loaded yet, and open it when the person should see the node.
+2. `canDrop` is called for each place the pointer passes. Keep it quick
+   and without effects.
+3. Tests and help texts that drag a row by touch: it is picked up by the
+   grip. Tests that read the order of the rows during a drag: the rows
+   move only at the drop.
+4. The ColorPicker follows `value` while it is open. Hand each color back
+   at once, as `#RRGGBB`.
+5. A button in a ListItem with `onclick`: call `stopPropagation()` in its
+   listener when the item should not be pressed too.
+6. A listener that counted on `onclose` of a Modal opened again at once,
+   or on repeated calls of `onOpenChange` of a Dropdown.
+7. The toolbar of a Shell is the first element of `bottom`. A floating
+   pane over a part of it is lower than before, by the toolbar.
 
 ## [1.11.0] - 2026-12-20
 
@@ -99,21 +170,8 @@ for existing callers but the fixes.
   whose release never came ends with the next move of its pointer.
 - Fixed: the eyedropper of ColorPicker closes with the board, and tells no
   color after it.
-- Fixed: ColorPicker shows a `value` set from outside while it is open,
-  such as by an undo. It kept the color it had, and the next change of one
-  component was built on it.
 - Fixed: the picker of a color field in FieldList closes when the field is
   disabled.
-- Fixed: a Modal, and a Confirm, that opens again right after it closed
-  stays open. The late close event of the time before closed it, and
-  Confirm reported a cancel.
-- Fixed: a Modal closed with Escape stays closed. It opened again when the
-  button that took the focus as it opened has a Tooltip.
-- Fixed: a CommentComposer with `autofocus` takes the focus once. It took
-  it again when what a focus listener of the page read changed.
-- Fixed: Dropdown no longer calls `onOpenChange` again when a state the
-  listener reads changes, or when the listener itself is replaced. It
-  calls it once at first, then each time it opens or closes.
 
 ## [1.10.0] - 2026-10-07
 
@@ -732,6 +790,9 @@ them to the rules.
   of drawing out of kata; `npm run check:package` runs publint and Are
   the Types Wrong on the package.
 
+[2.0.0]: https://github.com/sakuzu/kata/compare/v1.11.0...v2.0.0
+[1.11.0]: https://github.com/sakuzu/kata/compare/v1.10.0...v1.11.0
+[1.10.0]: https://github.com/sakuzu/kata/compare/v1.9.3...v1.10.0
 [1.9.3]: https://github.com/sakuzu/kata/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/sakuzu/kata/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/sakuzu/kata/compare/v1.9.0...v1.9.1
