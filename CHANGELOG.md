@@ -9,7 +9,7 @@ follows semantic versioning.
 ### Modal
 
 - Fixed: with `persistent`, pressing Escape repeatedly closed the modal in
-  Chrome.
+  Chrome and Safari.
 
 ## [2.0.0] - 2026-12-29
 

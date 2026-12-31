@@ -130,7 +130,7 @@
 
   // The close button and the scrim only ask to close. The modal closes on the dialog's close event,
   // the one place that calls onclose; Escape and open = false take the same path. For persistent,
-  // preventing cancel is not enough: Chrome closes on a repeated Escape anyway. closedby="none"
+  // preventing cancel is not enough: Chrome and Safari close on a repeated Escape anyway. closedby="none"
   // stops that, and cancel stays for browsers without closedby.
   function requestClose() {
     open = false;

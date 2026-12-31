@@ -145,7 +145,7 @@ describe('Modal', () => {
     await settle();
     const dialog = container.querySelector('dialog') as HTMLDialogElement;
     expect(queryByRole('button', { name: 'Close' })).toBeNull();
-    // Chrome does not let cancel be prevented on a repeated Escape; closedby is what holds there.
+    // A repeated Escape cannot be prevented through cancel in Chrome and Safari; closedby holds there.
     expect(dialog.getAttribute('closedby')).toBe('none');
     pressEscape(dialog);
     await settle();
