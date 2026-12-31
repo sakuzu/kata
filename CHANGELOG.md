@@ -4,6 +4,13 @@ All notable changes to `@sakuzu/kata` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 follows semantic versioning.
 
+## [Unreleased]
+
+### Modal
+
+- Fixed: with `persistent`, pressing Escape repeatedly closed the modal in
+  Chrome.
+
 ## [2.0.0] - 2026-12-29
 
 LayerTree draws only the rows in sight of a tree of any size, and drags
