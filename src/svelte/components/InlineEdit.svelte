@@ -150,7 +150,7 @@
     armed = false;
     editing = false;
     const next = draft.trim();
-    if (draft === before || next === value) return;
+    if (draft === before || next === before || next === value) return;
     value = next;
     onCommit(next);
   }

@@ -22,6 +22,7 @@
   let step = $state(1);
   let listOpen = $state(false);
   let template = $state('Blank');
+  let removedOpen = $state(false);
 </script>
 
 <Example>
@@ -94,6 +95,15 @@
     <Modal inline title="Access removed" size="sm" persistent>
       <Text>The owner has removed your access to this document.</Text>
       {#snippet primary()}<Button variant="primary">Go to the list</Button>{/snippet}
+    </Modal>
+  </Case>
+  <Case label="persistent, over the page: Escape and a press on the scrim leave it open">
+    <Row><Button onclick={() => (removedOpen = true)}>Remove the access…</Button></Row>
+    <Modal bind:open={removedOpen} title="No access" size="sm" persistent>
+      <Text>The owner has removed your access to this document.</Text>
+      {#snippet primary()}
+        <Button variant="primary" onclick={() => (removedOpen = false)}>Leave the document</Button>
+      {/snippet}
     </Modal>
   </Case>
 </Example>

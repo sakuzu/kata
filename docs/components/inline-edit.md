@@ -41,7 +41,9 @@ first line. The empty action is blue-ink, underlined on hover, laid out as
 LinkAction is: its + sits in a seat, centred on the ink of the text, so its
 first baseline is the text's and a `top` [Pair](pair.md) sets its name level
 with the text ([a mark beside text](../measuring.md#a-mark-beside-text)).
-Escape does not reach a panel or a modal around it. When a press elsewhere
+Escape does not reach a panel or a modal around it. When `value` changes
+during an edit, an edit that leaves the text as it was keeps the new value,
+and a changed text replaces it. When a press elsewhere
 ends the edit, the text is committed at once and the box keeps its place
 until the press is over, so that what is pressed gets its click; `onclose`
 tells when the box is gone, for a caller that puts something else in its

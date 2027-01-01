@@ -73,6 +73,19 @@ describe('InlineEdit', () => {
     expect(container.textContent).toContain('Remote plan');
   });
 
+  it('leaves a value that changed during an edit when only spaces were typed around the text', async () => {
+    const onCommit = vi.fn();
+    const props = { value: 'Plan', placeholder: 'Name', onCommit };
+    const { getByRole, rerender } = render(InlineEdit, props);
+    await fireEvent.click(getByRole('button', { name: 'Name' }));
+    await tick();
+    await rerender({ ...props, value: 'Remote plan' });
+    const input = getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'Plan ' } });
+    await fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('adds a line with Enter when multiline, and commits with Ctrl+Enter', async () => {
     const onCommit = vi.fn();
     const { getByRole } = render(InlineEdit, {
