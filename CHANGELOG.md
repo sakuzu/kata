@@ -4,17 +4,20 @@ All notable changes to `@sakuzu/kata` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 follows semantic versioning.
 
-## [Unreleased]
+## [2.0.1] - 2027-01-01
 
 ### InlineEdit
 
 - Fixed: when the value changed during an edit, leaving the input without
-  typing committed the old text over the new value.
+  typing committed the old text over the new value. This also applies to
+  the names and values edited in LayerTree, InspectorFrame and
+  AttributeList.
 
 ### Modal
 
 - Fixed: with `persistent`, pressing Escape repeatedly closed the modal in
-  Chrome and Safari.
+  Chrome and Safari. The fix needs a browser that has the `closedby`
+  attribute of `dialog`.
 
 ## [2.0.0] - 2026-12-29
 
@@ -802,6 +805,7 @@ them to the rules.
   of drawing out of kata; `npm run check:package` runs publint and Are
   the Types Wrong on the package.
 
+[2.0.1]: https://github.com/sakuzu/kata/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/sakuzu/kata/compare/v1.11.0...v2.0.0
 [1.11.0]: https://github.com/sakuzu/kata/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/sakuzu/kata/compare/v1.9.3...v1.10.0
