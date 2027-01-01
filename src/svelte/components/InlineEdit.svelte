@@ -61,6 +61,9 @@
   // blur also fires after Escape; this says whether the edit may still be committed. It is a plain
   // variable, so that it does not depend on the order in which the input is removed.
   let armed = false;
+  // The text when the edit began. The value may change meanwhile (an edit by another person), and
+  // leaving the input without typing must not put the old text back
+  let before = '';
   // Committed by a press elsewhere that is not over: the box still stands
   let leaving = $state(false);
   // Whether the mouse button is down (a tap gives the same events when the finger is lifted)
@@ -76,6 +79,7 @@
 
   function begin() {
     draft = value;
+    before = value;
     editing = true;
     leaving = false;
     armed = true;
@@ -146,7 +150,7 @@
     armed = false;
     editing = false;
     const next = draft.trim();
-    if (next === value) return;
+    if (draft === before || next === value) return;
     value = next;
     onCommit(next);
   }

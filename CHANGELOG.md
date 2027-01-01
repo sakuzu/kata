@@ -6,6 +6,11 @@ follows semantic versioning.
 
 ## [Unreleased]
 
+### InlineEdit
+
+- Fixed: when the value changed during an edit, leaving the input without
+  typing committed the old text over the new value.
+
 ### Modal
 
 - Fixed: with `persistent`, pressing Escape repeatedly closed the modal in
